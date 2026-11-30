@@ -68,6 +68,12 @@ namespace FruitShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(Category category)
         {
+            if (!ModelState.IsValid)
+            {
+                var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu danh mục không hợp lệ.";
+                return Json(new { success = false, message = errorMsg });
+            }
+
             try {
                 if (string.IsNullOrWhiteSpace(category.Name)) return Json(new { success = false, message = "Tên danh mục không được để trống" });
                 _context.Categories.Add(category);
@@ -80,6 +86,12 @@ namespace FruitShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Update(Category category)
         {
+            if (!ModelState.IsValid)
+            {
+                var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu danh mục không hợp lệ.";
+                return Json(new { success = false, message = errorMsg });
+            }
+
             try {
                 if (string.IsNullOrWhiteSpace(category.Name)) return Json(new { success = false, message = "Tên danh mục không được để trống" });
                 var existing = await _context.Categories.FindAsync(category.Id);

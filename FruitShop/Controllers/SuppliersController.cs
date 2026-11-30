@@ -55,6 +55,12 @@ namespace FruitShop.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([FromForm] Supplier supplier)
         {
+            if (!ModelState.IsValid)
+            {
+                var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu nhà cung cấp không hợp lệ.";
+                return Json(new { success = false, message = errorMsg });
+            }
+
             try 
             {
                 if (string.IsNullOrEmpty(supplier.Name)) return Json(new { success = false, message = "Tên không được để trống" });
@@ -75,6 +81,12 @@ namespace FruitShop.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Update([FromForm] Supplier supplier)
         {
+            if (!ModelState.IsValid)
+            {
+                var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu nhà cung cấp không hợp lệ.";
+                return Json(new { success = false, message = errorMsg });
+            }
+
             try 
             {
                 var existing = await _context.Suppliers.FindAsync(supplier.Id);

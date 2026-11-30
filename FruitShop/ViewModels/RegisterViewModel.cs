@@ -5,20 +5,26 @@ namespace FruitShop.ViewModels
     public class RegisterViewModel
     {
         [Required(ErrorMessage = "Họ và tên không được để trống")]
+        [StringLength(100, ErrorMessage = "Họ và tên tối đa 100 ký tự")]
         public string FullName { get; set; }
 
         [Required(ErrorMessage = "Email không được để trống")]
         [EmailAddress(ErrorMessage = "Email không đúng định dạng")]
+        [StringLength(150, ErrorMessage = "Email tối đa 150 ký tự")]
         public string Email { get; set; }
 
         [Required(ErrorMessage = "Mật khẩu không được để trống")]
-        [MinLength(12, ErrorMessage = "Mật khẩu phải từ 12 ký tự trở lên")]
+        [StringLength(100, MinimumLength = 12, ErrorMessage = "Mật khẩu phải từ 12 đến 100 ký tự")]
         public string Password { get; set; }
 
         [Required(ErrorMessage = "Xác nhận mật khẩu không được để trống")]
+        [StringLength(100, ErrorMessage = "Mật khẩu xác nhận tối đa 100 ký tự")]
         [Compare("Password", ErrorMessage = "Mật khẩu xác nhận không khớp")]
         public string ConfirmPassword { get; set; }
 
+        [Phone(ErrorMessage = "Số điện thoại không đúng định dạng")]
+        [StringLength(20, ErrorMessage = "Số điện thoại tối đa 20 ký tự")]
+        [RegularExpression(@"^(\+84|0)[0-9]{8,10}$", ErrorMessage = "Số điện thoại phải bắt đầu bằng 0 hoặc +84 và gồm 9-11 chữ số")]
         public string? Phone { get; set; }
 
         public string? ErrorMessage { get; set; }

@@ -364,6 +364,12 @@ namespace FruitShop.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([FromForm] Product newProduct, List<IFormFile>? imageFiles, int mainImageIndex = 0)
         {
+            if (!ModelState.IsValid)
+            {
+                var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu sản phẩm không hợp lệ.";
+                return BadRequest(new { success = false, message = errorMsg });
+            }
+
             try
             {
                 newProduct.CreatedAt = DateTime.UtcNow;
@@ -404,6 +410,12 @@ namespace FruitShop.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Update([FromForm] Product productToUpdate, List<IFormFile>? imageFiles, int mainImageIndex = -1, string? existingImagesJson = null)
         {
+            if (!ModelState.IsValid)
+            {
+                var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu sản phẩm không hợp lệ.";
+                return BadRequest(new { success = false, message = errorMsg });
+            }
+
             try
             {
                 var existingProduct = await _context.Products.Include(p => p.ProductImages).FirstOrDefaultAsync(p => p.Id == productToUpdate.Id);

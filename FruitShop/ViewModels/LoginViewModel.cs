@@ -5,10 +5,12 @@ namespace FruitShop.ViewModels;
 public class LoginViewModel
 {
     [Required(ErrorMessage = "Tên đăng nhập không được để trống")]
+    [StringLength(150, ErrorMessage = "Tên đăng nhập tối đa 150 ký tự")]
     [Display(Name = "Tên đăng nhập")]
     public string Email { get; set; }
 
     [Required(ErrorMessage = "Mật khẩu không được để trống")]
+    [StringLength(100, ErrorMessage = "Mật khẩu tối đa 100 ký tự")]
     [DataType(DataType.Password)]
     [Display(Name = "Mật khẩu")]
     public string Password { get; set; }

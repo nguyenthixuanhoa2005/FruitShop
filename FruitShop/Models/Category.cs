@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 
 namespace FruitShop.Models;
 
@@ -9,6 +10,8 @@ public partial class Category
 
     public int? ParentId { get; set; }
 
+    [Required(ErrorMessage = "Tên danh mục không được để trống")]
+    [StringLength(100, ErrorMessage = "Tên danh mục tối đa 100 ký tự")]
     public string? Name { get; set; }
 
     public byte? Status { get; set; }

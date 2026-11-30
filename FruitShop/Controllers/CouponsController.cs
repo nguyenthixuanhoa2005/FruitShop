@@ -71,6 +71,11 @@ namespace FruitShop.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([FromForm] Coupon c) {
+            if (!ModelState.IsValid) {
+                var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu mã giảm giá không hợp lệ.";
+                return Json(new { success = false, message = errorMsg });
+            }
+
             try {
                 if (string.IsNullOrEmpty(c.Code)) return Json(new { success = false, message = "Mã không được để trống" });
                 if (await _context.Coupons.AnyAsync(x => x.Code == c.Code.ToUpper())) 
@@ -90,6 +95,11 @@ namespace FruitShop.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit([FromForm] Coupon c) {
+            if (!ModelState.IsValid) {
+                var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu mã giảm giá không hợp lệ.";
+                return Json(new { success = false, message = errorMsg });
+            }
+
             try {
                 var existing = await _context.Coupons.FindAsync(c.Id);
                 if (existing == null) return Json(new { success = false, message = "Không tìm thấy" });
