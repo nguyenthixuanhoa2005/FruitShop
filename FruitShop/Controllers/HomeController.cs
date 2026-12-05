@@ -117,6 +117,12 @@ namespace FruitShop.Controllers
         [HttpPost]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
+            if (!model.AcceptPolicy)
+            {
+                model.ErrorMessage = "Vui lòng đọc và đồng ý với chính sách bảo mật của website để đăng nhập.";
+                return View(model);
+            }
+
             if (!ModelState.IsValid)
             {
                 return View(model);
@@ -330,6 +336,12 @@ namespace FruitShop.Controllers
             if (model == null)
             {
                 return View(new RegisterViewModel { ErrorMessage = "Dữ liệu không hợp lệ. Vui lòng thử lại." });
+            }
+
+            if (!model.AcceptPolicy)
+            {
+                model.ErrorMessage = "Vui lòng đọc và đồng ý với chính sách bảo mật của website để đăng ký.";
+                return View(model);
             }
 
             if (!ModelState.IsValid)
@@ -560,6 +572,26 @@ namespace FruitShop.Controllers
         }
 
         public IActionResult Privacy()
+        {
+            return View();
+        }
+
+        public IActionResult SecurityPolicy()
+        {
+            return View();
+        }
+
+        public IActionResult ReturnPolicy()
+        {
+            return View();
+        }
+
+        public IActionResult ShippingPolicy()
+        {
+            return View();
+        }
+
+        public IActionResult ShoppingGuide()
         {
             return View();
         }

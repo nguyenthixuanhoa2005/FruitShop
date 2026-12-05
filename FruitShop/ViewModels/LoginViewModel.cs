@@ -18,6 +18,9 @@ public class LoginViewModel
     [Display(Name = "Nhớ tôi")]
     public bool RememberMe { get; set; }
 
+    [Display(Name = "Đồng ý chính sách bảo mật")]
+    public bool AcceptPolicy { get; set; }
+
     public string? ErrorMessage { get; set; }
 
     public string? ReturnUrl { get; set; }

@@ -61,6 +61,18 @@
                 <a href="@Url.Action("ForgotPassword", "Home")" class="forgot-password-link text-nowrap">Quên mật khẩu?</a>
             </div>
 
+            <div class="form-check mb-3">
+                <input asp-for="AcceptPolicy" class="form-check-input" type="checkbox" value="true" id="acceptPolicyLogin">
+                <label class="form-check-label small" for="acceptPolicyLogin">
+                    Tôi đã đọc và đồng ý với
+                    <a asp-controller="Home" asp-action="SecurityPolicy" target="_blank" class="text-success fw-semibold text-decoration-underline">Chính sách bảo mật &amp; Điều khoản sử dụng</a>
+                    của website.
+                </label>
+                <div id="acceptPolicyLoginError" class="text-danger small mt-1 d-none">
+                    Vui lòng đọc và đồng ý với chính sách bảo mật của website để đăng nhập.
+                </div>
+            </div>
+
             <button type="submit" class="btn btn-login w-100">Đăng Nhập</button>
 
             <div class="login-footer">
@@ -252,6 +264,27 @@
                     icon.classList.toggle('fa-eye-slash', isHidden);
                 });
             });
+            const loginForm = document.getElementById('loginForm');
+            const acceptPolicyLogin = document.getElementById('acceptPolicyLogin');
+            const acceptPolicyLoginError = document.getElementById('acceptPolicyLoginError');
+
+            if (acceptPolicyLogin && acceptPolicyLoginError) {
+                acceptPolicyLogin.addEventListener('change', function () {
+                    if (this.checked) {
+                        acceptPolicyLoginError.classList.add('d-none');
+                    }
+                });
+            }
+
+            if (loginForm && acceptPolicyLogin && acceptPolicyLoginError) {
+                loginForm.addEventListener('submit', function (e) {
+                    if (!acceptPolicyLogin.checked) {
+                        e.preventDefault();
+                        acceptPolicyLoginError.classList.remove('d-none');
+                        acceptPolicyLogin.focus();
+                    }
+                });
+            }
         });
     </script>
 }

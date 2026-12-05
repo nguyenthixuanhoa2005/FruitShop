@@ -27,6 +27,9 @@ namespace FruitShop.ViewModels
         [RegularExpression(@"^(\+84|0)[0-9]{8,10}$", ErrorMessage = "Số điện thoại phải bắt đầu bằng 0 hoặc +84 và gồm 9-11 chữ số")]
         public string? Phone { get; set; }
 
+        [Display(Name = "Đồng ý chính sách bảo mật")]
+        public bool AcceptPolicy { get; set; }
+
         public string? ErrorMessage { get; set; }
     }
 }

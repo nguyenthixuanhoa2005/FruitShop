@@ -1,0 +1,71 @@
+@{
+    ViewData["Title"] = "Chính sách đổi trả";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="policy-page py-5 bg-light">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                    <div class="bg-success text-white p-4 p-md-5">
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <i class="fas fa-sync-alt fa-2x"></i>
+                            <h1 class="h2 fw-bold mb-0">Chính Sách Đổi Trả &amp; Hoàn Tiền</h1>
+                        </div>
+                        <p class="mb-0 opacity-75">
+                            Cam kết chất lượng trái cây tươi sạch &bull; Hỗ trợ đổi trả nhanh chóng trong 24 giờ
+                        </p>
+                    </div>
+
+                    <div class="card-body p-4 p-md-5 bg-white">
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">1. Điều kiện áp dụng đổi trả</h4>
+                            <p class="text-muted">Fruit Shop hỗ trợ đổi mới 100% hoặc hoàn tiền đối với các đơn hàng gặp một trong các trường hợp sau:</p>
+                            <ul class="text-muted">
+                                <li>Sản phẩm bị dập nát, hư hỏng, úng thối hoặc không đảm bảo chất lượng trong quá trình vận chuyển.</li>
+                                <li>Giao sai loại trái cây, sai trọng lượng, sai số lượng hoặc thiếu sản phẩm so với đơn đặt hàng.</li>
+                                <li>Sản phẩm hết hạn sử dụng hoặc có dấu hiệu mất an toàn vệ sinh thực phẩm ngay khi nhận hàng.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">2. Thời gian tiếp nhận yêu cầu</h4>
+                            <ul class="text-muted">
+                                <li><strong>Đối với trái cây tươi:</strong> Quý khách vui lòng kiểm tra hàng khi nhận và phản hồi trong vòng <strong>24 giờ</strong> kể từ thời điểm giao hàng thành công.</li>
+                                <li><strong>Đối với sản phẩm đóng gói/sấy khô:</strong> Hỗ trợ đổi trả trong vòng <strong>3 ngày</strong> nếu bao bì còn nguyên vẹn và lỗi phát sinh từ nhà sản xuất hoặc vận chuyển.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">3. Trường hợp không áp dụng đổi trả</h4>
+                            <ul class="text-muted">
+                                <li>Sản phẩm bị hư hỏng do bảo quản sai cách sau khi đã nhận hàng (để nơi nắng nóng, không bảo quản lạnh theo hướng dẫn).</li>
+                                <li>Sản phẩm đã qua sử dụng quá 50% hoặc quá thời hạn 24 giờ kể từ lúc nhận hàng mà không có phản hồi.</li>
+                                <li>Khách hàng đổi ý không muốn mua nữa khi sản phẩm vẫn đúng mô tả và đạt chất lượng.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">4. Quy trình đổi trả &amp; hoàn tiền</h4>
+                            <ol class="text-muted">
+                                <li>Chụp ảnh hoặc quay video tình trạng sản phẩm và mã đơn hàng ngay khi phát hiện vấn đề.</li>
+                                <li>Liên hệ Hotline <strong>0123 456 789</strong> hoặc Email <strong>contact@fruitshop.vn</strong> để gửi thông tin.</li>
+                                <li>Fruit Shop xác nhận trong vòng <strong>2 giờ làm việc</strong> và tiến hành giao bù sản phẩm mới hoặc hoàn tiền qua chuyển khoản/ví trong 1–3 ngày làm việc.</li>
+                            </ol>
+                        </section>
+
+                        <div class="border-top pt-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-success rounded-pill px-4">
+                                <i class="fas fa-arrow-left me-2"></i>Quay lại trang chủ
+                            </a>
+                            <a asp-controller="Products" asp-action="Index" class="btn btn-success rounded-pill px-4">
+                                Tiếp tục mua sắm
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

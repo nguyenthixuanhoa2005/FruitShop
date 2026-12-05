@@ -1,0 +1,109 @@
+@{
+    ViewData["Title"] = "Chính sách bảo mật & Điều khoản sử dụng";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="policy-page py-5 bg-light">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                    <div class="bg-success text-white p-4 p-md-5">
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <i class="fas fa-shield-alt fa-2x"></i>
+                            <h1 class="h2 fw-bold mb-0">Chính Sách Bảo Mật &amp; Điều Khoản Sử Dụng</h1>
+                        </div>
+                        <p class="mb-0 opacity-75">
+                            Cập nhật lần cuối: 01/12/2026 &bull; Áp dụng cho hệ thống website thương mại điện tử Fruit Shop
+                        </p>
+                    </div>
+
+                    <div class="card-body p-4 p-md-5 bg-white">
+                        <div class="alert alert-success bg-opacity-10 border-success border-opacity-25 rounded-3 mb-4">
+                            <i class="fas fa-info-circle text-success me-2"></i>
+                            Fruit Shop cam kết tuân thủ các quy định về bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP), Luật An ninh mạng và áp dụng các tiêu chuẩn bảo mật hiện đại nhằm bảo vệ tối đa quyền lợi của khách hàng.
+                        </div>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">1. Mục đích và phạm vi thu thập thông tin cá nhân</h4>
+                            <p class="text-muted">Khi khách hàng đăng ký tài khoản, đăng nhập hoặc đặt mua sản phẩm tại Fruit Shop, hệ thống chỉ thu thập các thông tin cần thiết để phục vụ giao dịch và hỗ trợ:</p>
+                            <ul class="text-muted">
+                                <li><strong>Thông tin định danh &amp; liên hệ:</strong> Họ và tên, địa chỉ Email, số điện thoại, địa chỉ giao hàng.</li>
+                                <li><strong>Thông tin giao dịch:</strong> Lịch sử đơn hàng, sản phẩm đã mua, mã giảm giá đã sử dụng, trạng thái thanh toán (không lưu trữ số thẻ ngân hàng hay mã CVV/PIN của khách hàng).</li>
+                                <li><strong>Thông tin kỹ thuật &amp; nhật ký bảo mật:</strong> Địa chỉ IP, thời điểm đăng nhập, trình duyệt sử dụng nhằm phát hiện truy cập bất thường và chống tấn công dò mật khẩu.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">2. Phạm vi sử dụng và thời gian lưu trữ dữ liệu</h4>
+                            <ul class="text-muted">
+                                <li><strong>Phạm vi sử dụng:</strong> Xử lý đơn hàng, giao nhận hàng hóa, gửi mã OTP khôi phục mật khẩu, xác thực hai yếu tố (2FA), chăm sóc khách hàng và giải quyết khiếu nại/sự cố.</li>
+                                <li><strong>Cam kết không chia sẻ trái phép:</strong> Fruit Shop tuyệt đối không bán, trao đổi hoặc cho thuê thông tin cá nhân của khách hàng cho bên thứ ba vì mục đích thương mại. Dữ liệu chỉ được cung cấp trong phạm vi tối thiểu cho đơn vị vận chuyển/thanh toán để hoàn tất đơn hàng hoặc khi có yêu cầu hợp pháp từ cơ quan nhà nước có thẩm quyền.</li>
+                                <li><strong>Thời gian lưu trữ:</strong> Thông tin tài khoản được lưu trữ trong suốt thời gian khách hàng sử dụng dịch vụ cho đến khi có yêu cầu hủy/xóa tài khoản.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">3. Chính sách bảo vệ tài khoản và mật khẩu</h4>
+                            <ul class="text-muted">
+                                <li><strong>Mã hóa một chiều:</strong> Mật khẩu người dùng được băm an toàn bằng thuật toán <code>BCrypt</code> trước khi lưu xuống cơ sở dữ liệu; nhân viên hay quản trị viên không thể xem được mật khẩu gốc.</li>
+                                <li><strong>Tiêu chuẩn mật khẩu mạnh:</strong> Yêu cầu tối thiểu 12 ký tự, kết hợp chữ hoa, chữ thường, chữ số và ký tự đặc biệt; không cho phép tái sử dụng các mật khẩu đã dùng gần đây.</li>
+                                <li><strong>Chống tấn công dò mật khẩu &amp; 2FA:</strong> Hệ thống tự động tạm khóa tài khoản và chặn địa chỉ IP khi phát hiện đăng nhập sai liên tiếp vượt ngưỡng; hỗ trợ xác thực hai yếu tố (TOTP) cho tài khoản.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">4. Chính sách sử dụng Cookie và bảo mật truyền tải</h4>
+                            <ul class="text-muted">
+                                <li><strong>Mã hóa đường truyền:</strong> Toàn bộ dữ liệu trao đổi giữa trình duyệt và máy chủ được mã hóa thông qua giao thức HTTPS và chính sách HSTS.</li>
+                                <li><strong>Cookie phiên an toàn:</strong> Website chỉ sử dụng cookie cần thiết để duy trì phiên đăng nhập và giỏ hàng, được gắn đầy đủ các cờ bảo mật <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code> và tự động hết hạn sau 30 phút không hoạt động.</li>
+                                <li><strong>Kiểm soát đầu vào &amp; chống giả mạo:</strong> Mọi biểu mẫu gửi dữ liệu đều được xác thực phía máy chủ và bảo vệ bằng Anti-Forgery Token (chống CSRF), kết hợp các HTTP Security Headers (CSP, X-Frame-Options, X-Content-Type-Options).</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">5. Quyền của người dùng đối với dữ liệu cá nhân</h4>
+                            <p class="text-muted mb-2">Khách hàng có đầy đủ các quyền sau đối với dữ liệu của mình tại Fruit Shop:</p>
+                            <ul class="text-muted">
+                                <li>Yêu cầu xem, kiểm tra, cập nhật hoặc chỉnh sửa thông tin cá nhân trong trang quản lý tài khoản.</li>
+                                <li>Yêu cầu ngừng xử lý dữ liệu hoặc xóa/vô hiệu hóa tài khoản khi không còn nhu cầu sử dụng.</li>
+                                <li>Gửi phản ánh, khiếu nại hoặc báo cáo ngay khi phát hiện dấu hiệu rò rỉ thông tin hoặc truy cập trái phép.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">6. Điều khoản sử dụng website</h4>
+                            <ul class="text-muted">
+                                <li>Người dùng cam kết cung cấp thông tin chính xác khi đăng ký tài khoản và đặt hàng; tự chịu trách nhiệm bảo mật mật khẩu, mã OTP và thiết bị cá nhân.</li>
+                                <li>Nghiêm cấm mọi hành vi quét lỗ hổng trái phép, tấn công từ chối dịch vụ (DDoS), chèn mã độc (SQL Injection, XSS), giả mạo yêu cầu hoặc lợi dụng lỗi hệ thống.</li>
+                                <li>Fruit Shop có quyền tạm khóa hoặc chấm dứt tài khoản vi phạm điều khoản sử dụng hoặc có dấu hiệu gian lận.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">7. Tiếp nhận và xử lý sự cố bảo mật</h4>
+                            <p class="text-muted">
+                                Khi phát hiện sự cố bảo mật hoặc nghi ngờ tài khoản bị xâm nhập, người dùng vui lòng đổi mật khẩu ngay lập tức và thông báo cho bộ phận quản trị qua kênh hỗ trợ:
+                            </p>
+                            <ul class="text-muted mb-3">
+                                <li><strong>Email tiếp nhận sự cố:</strong> contact@fruitshop.vn</li>
+                                <li><strong>Hotline hỗ trợ:</strong> 0123 456 789</li>
+                                <li><strong>Báo cáo trực tuyến:</strong> <a asp-controller="Home" asp-action="ReportIncident" class="text-success fw-semibold">Trang báo cáo sự cố bảo mật</a></li>
+                            </ul>
+                        </section>
+
+                        <div class="border-top pt-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-success rounded-pill px-4">
+                                <i class="fas fa-arrow-left me-2"></i>Quay lại trang chủ
+                            </a>
+                            <div class="d-flex gap-2">
+                                <a asp-controller="Home" asp-action="Login" class="btn btn-outline-secondary rounded-pill px-4">Đăng nhập</a>
+                                <a asp-controller="Home" asp-action="Register" class="btn btn-success rounded-pill px-4">Đăng ký tài khoản</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

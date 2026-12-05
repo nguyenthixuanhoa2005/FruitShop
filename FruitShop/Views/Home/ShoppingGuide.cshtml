@@ -1,0 +1,69 @@
+@{
+    ViewData["Title"] = "Hướng dẫn mua hàng";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="policy-page py-5 bg-light">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                    <div class="bg-success text-white p-4 p-md-5">
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <i class="fas fa-shopping-bag fa-2x"></i>
+                            <h1 class="h2 fw-bold mb-0">Hướng Dẫn Mua Hàng Tại Fruit Shop</h1>
+                        </div>
+                        <p class="mb-0 opacity-75">
+                            Đặt hàng nhanh chóng chỉ với 4 bước đơn giản &amp; thanh toán an toàn
+                        </p>
+                    </div>
+
+                    <div class="card-body p-4 p-md-5 bg-white">
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">Bước 1: Tìm kiếm và lựa chọn sản phẩm</h4>
+                            <p class="text-muted">
+                                Truy cập trang <a asp-controller="Products" asp-action="Index" class="text-success fw-semibold">Sản phẩm</a>, sử dụng thanh tìm kiếm hoặc bộ lọc theo danh mục, xuất xứ và mức giá để chọn loại trái cây bạn yêu thích. Nhấn vào sản phẩm để xem chi tiết giá bán, phần trăm giảm giá, nguồn gốc và đánh giá từ khách hàng khác.
+                            </p>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">Bước 2: Thêm vào giỏ hàng &amp; áp dụng mã giảm giá</h4>
+                            <ul class="text-muted">
+                                <li>Chọn số lượng cần mua và bấm <strong>Thêm vào giỏ hàng</strong>.</li>
+                                <li>Mở biểu tượng <strong>Giỏ hàng</strong> ở góc trên để kiểm tra lại danh sách sản phẩm, điều chỉnh số lượng hoặc nhập <strong>Mã giảm giá (Coupon)</strong> nếu có.</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">Bước 3: Đăng nhập và điền thông tin giao hàng</h4>
+                            <ul class="text-muted">
+                                <li>Đăng nhập tài khoản Fruit Shop (nếu chưa có tài khoản, bạn có thể <a asp-controller="Home" asp-action="Register" class="text-success fw-semibold">Đăng ký nhanh</a> và xác nhận đồng ý Chính sách bảo mật).</li>
+                                <li>Nhập đầy đủ họ tên người nhận, số điện thoại, địa chỉ giao hàng chính xác và ghi chú (nếu cần giao vào khung giờ cụ thể).</li>
+                            </ul>
+                        </section>
+
+                        <section class="mb-4">
+                            <h4 class="fw-bold text-success mb-3">Bước 4: Chọn phương thức thanh toán &amp; xác nhận</h4>
+                            <ul class="text-muted">
+                                <li><strong>Thanh toán khi nhận hàng (COD):</strong> Thanh toán trực tiếp bằng tiền mặt cho nhân viên giao hàng sau khi kiểm tra hàng.</li>
+                                <li><strong>Chuyển khoản ngân hàng qua mã QR (SePay):</strong> Quét mã QR hiển thị trên trang thanh toán để chuyển khoản chính xác số tiền và nội dung đơn hàng.</li>
+                            </ul>
+                            <p class="text-muted mb-0">
+                                Sau khi đặt hàng thành công, bạn có thể theo dõi tiến trình hoặc hủy đơn (khi đơn chưa được giao) tại mục <a asp-controller="Orders" asp-action="Index" class="text-success fw-semibold">Đơn hàng của tôi</a>.
+                            </p>
+                        </section>
+
+                        <div class="border-top pt-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-success rounded-pill px-4">
+                                <i class="fas fa-arrow-left me-2"></i>Quay lại trang chủ
+                            </a>
+                            <a asp-controller="Products" asp-action="Index" class="btn btn-success rounded-pill px-4">
+                                Bắt đầu mua sắm
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -84,6 +84,18 @@
                 <span asp-validation-for="ConfirmPassword" class="text-danger small d-block"></span>
             </div>
 
+            <div class="form-check mb-3">
+                <input asp-for="AcceptPolicy" class="form-check-input" type="checkbox" value="true" id="acceptPolicyRegister">
+                <label class="form-check-label small" for="acceptPolicyRegister">
+                    Tôi đã đọc và đồng ý với
+                    <a asp-controller="Home" asp-action="SecurityPolicy" target="_blank" class="text-success fw-semibold text-decoration-underline">Chính sách bảo mật &amp; Điều khoản sử dụng</a>
+                    của website.
+                </label>
+                <div id="acceptPolicyRegisterError" class="text-danger small mt-1 d-none">
+                    Vui lòng đọc và đồng ý với chính sách bảo mật của website để đăng ký.
+                </div>
+            </div>
+
             <button type="submit" class="btn btn-login w-100" id="btnRegister">Đăng Ký</button>
 
             <div class="login-footer">
@@ -146,7 +158,24 @@
                 updatePasswordChecklist();
             }
 
-            form.addEventListener('submit', function() {
+            const acceptPolicyRegister = document.getElementById('acceptPolicyRegister');
+            const acceptPolicyRegisterError = document.getElementById('acceptPolicyRegisterError');
+
+            if (acceptPolicyRegister && acceptPolicyRegisterError) {
+                acceptPolicyRegister.addEventListener('change', function () {
+                    if (this.checked) {
+                        acceptPolicyRegisterError.classList.add('d-none');
+                    }
+                });
+            }
+
+            form.addEventListener('submit', function(e) {
+                if (acceptPolicyRegister && !acceptPolicyRegister.checked) {
+                    e.preventDefault();
+                    acceptPolicyRegisterError.classList.remove('d-none');
+                    acceptPolicyRegister.focus();
+                    return;
+                }
                 if ($(form).valid()) {
                     btn.disabled = true;
                     btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang xử lý...';
