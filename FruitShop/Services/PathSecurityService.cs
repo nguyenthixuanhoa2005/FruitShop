@@ -34,7 +34,9 @@ namespace FruitShop.Services
         {
             ".bak", ".sql", ".log", ".pdb", ".config", ".json", ".cs", ".csproj",
             ".sln", ".env", ".xml", ".yml", ".yaml", ".ps1", ".sh", ".bat", ".cmd",
-            ".mdf", ".ldf", ".ndf", ".db", ".sqlite", ".tmp", ".swp", ".old"
+            ".mdf", ".ldf", ".ndf", ".db", ".sqlite", ".tmp", ".swp", ".old",
+            ".aspx", ".ascx", ".ashx", ".asmx", ".axd", ".cshtml", ".vbhtml",
+            ".php", ".phtml", ".jsp", ".dll", ".exe", ".vbs", ".hta", ".py", ".jar", ".wasm"
         };
 
         public static readonly string[] HiddenPathSegments =

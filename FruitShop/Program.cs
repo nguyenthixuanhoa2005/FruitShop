@@ -57,6 +57,9 @@ builder.Services.AddSingleton<FruitShop.Services.SensitiveDataService>();
 builder.Services.AddSingleton<FruitShop.Services.XssSanitizerService>();
 builder.Services.AddSingleton<FruitShop.Services.AuthTokenService>();
 builder.Services.AddSingleton<FruitShop.Services.PathSecurityService>();
+builder.Services.AddSingleton<FruitShop.Services.RfiProtectionService>();
+builder.Services.AddSingleton<FruitShop.Services.UploadSecurityService>();
+builder.Services.AddSingleton<FruitShop.Services.SandboxedExecutionService>();
 builder.Services.AddSingleton<FruitShop.Services.SecureFileStorageService>();
 builder.Services.AddSingleton<FruitShop.Interfaces.ISearchService, FruitShop.Services.MeiliSearchService>();
 builder.Services.AddScoped<FruitShop.Services.MeiliSearchSyncService>();
@@ -136,6 +139,9 @@ app.UseCookiePolicy(new CookiePolicyOptions
     Secure = CookieSecurePolicy.None,
     MinimumSameSitePolicy = SameSiteMode.Lax
 });
+
+// Tầng middleware phòng chống RFI (Remote File Inclusion), nạp/thực thi mã từ bên ngoài & webshell upload
+app.UseMiddleware<FruitShop.Middleware.RfiProtectionMiddleware>();
 
 // Tầng middleware phòng chống LFI / LFD / Path Traversal trước StaticFiles và Routing
 app.UseMiddleware<FruitShop.Middleware.LfiLfdProtectionMiddleware>();

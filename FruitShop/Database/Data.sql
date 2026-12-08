@@ -765,3 +765,8 @@ INSERT INTO reviews (product_id, user_id, rating, comment, status, created_at) V
 (95, 40, 5, N'Đỉnh cao quà tặng trái cây.', 1, '2024-12-21'),
 (95, 30, 5, N'Rất ấn tượng với cách đóng gói.', 1, '2024-12-22'),
 (95, 20, 5, N'Chất lượng tuyệt đối.', 1, '2024-12-23')
+
+
+--xóa dữ liệu rác
+    DELETE FROM security_incidents
+    WHERE title = 'ZAP' OR description LIKE '%Zaproxy%';

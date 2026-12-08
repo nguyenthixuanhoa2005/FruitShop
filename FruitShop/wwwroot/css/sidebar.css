@@ -74,9 +74,9 @@ body.collapsed { padding-left: var(--sidebar-collapsed-width); }
 .sidebar-menu::-webkit-scrollbar { display: none; }
 
 .menu-item {
-    display: flex; align-items: center; padding: 0.75rem 1.25rem; color: var(--sidebar-text);
+    display: flex; align-items: center; padding: 0.6rem 1.25rem; color: var(--sidebar-text);
     text-decoration: none; transition: all 0.2s; white-space: nowrap; position: relative; cursor: pointer;
-    margin: 0.2rem 0.75rem; border-radius: 10px;
+    margin: 0.15rem 0.75rem; border-radius: 10px;
 }
 .menu-item:hover { background: var(--sidebar-hover); color: var(--sidebar-text-active); }
 .menu-item.active { background: rgba(25, 135, 84, 0.1); color: var(--sidebar-accent); font-weight: 600; }
@@ -94,7 +94,7 @@ body.collapsed { padding-left: var(--sidebar-collapsed-width); }
     transition: max-height 0.3s cubic-bezier(0, 1, 0, 1); margin: 0 0.75rem; border-radius: 0 0 10px 10px;
 }
 .submenu.open { max-height: 500px; transition: max-height 0.3s cubic-bezier(1, 0, 1, 0); }
-.submenu .menu-item { margin: 0.1rem 0; padding-left: 2.8rem; font-size: 0.82rem; background: transparent; }
+.submenu .menu-item { margin: 0.08rem 0; padding: 0.5rem 1rem 0.5rem 2.8rem; font-size: 0.82rem; background: transparent; }
 
 /* Floating Submenu Hover */
 #sidebar.collapsed .menu-item.has-submenu:hover + .submenu,

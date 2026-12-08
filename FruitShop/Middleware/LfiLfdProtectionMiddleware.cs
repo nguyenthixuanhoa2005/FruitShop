@@ -146,6 +146,37 @@ namespace FruitShop.Middleware
                     message
                 });
             }
+            else if (accept.Contains("text/html", StringComparison.OrdinalIgnoreCase))
+            {
+                var safeMsg = System.Net.WebUtility.HtmlEncode(message);
+                context.Response.ContentType = "text/html; charset=utf-8";
+                await context.Response.WriteAsync($@"<!DOCTYPE html>
+<html lang=""vi"">
+<head>
+<meta charset=""utf-8"" />
+<meta name=""viewport"" content=""width=device-width, initial-scale=1.0"" />
+<title>{statusCode} - Truy cập bị từ chối | FruitShop</title>
+<style>
+  body {{ margin:0; font-family: 'Segoe UI', Arial, sans-serif; background:#f8fafc; color:#0f172a; display:flex; align-items:center; justify-content:center; min-height:100vh; }}
+  .card {{ max-width:560px; width:92%; background:#fff; border:1px solid #e2e8f0; border-top:5px solid #dc2626; border-radius:16px; padding:32px; box-shadow:0 16px 40px rgba(15,23,42,.08); }}
+  .badge {{ display:inline-block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:700; font-size:12px; padding:4px 12px; border-radius:999px; margin-bottom:14px; }}
+  h1 {{ margin:0 0 10px 0; font-size:24px; color:#111827; }}
+  p {{ margin:0 0 18px 0; color:#475569; line-height:1.6; }}
+  .meta {{ background:#f1f5f9; border-radius:10px; padding:12px 14px; font-family:Consolas, monospace; font-size:13px; color:#334155; margin-bottom:20px; }}
+  a {{ display:inline-block; background:#198754; color:#fff; text-decoration:none; padding:10px 20px; border-radius:999px; font-weight:600; font-size:14px; }}
+</style>
+</head>
+<body>
+  <div class=""card"">
+    <span class=""badge"">HTTP {statusCode} &bull; LFI / LFD PROTECTION</span>
+    <h1>Yêu cầu bị từ chối</h1>
+    <p>{safeMsg}</p>
+    <div class=""meta"">Header: X-LFI-LFD-Blocked: 1<br/>Status: {statusCode} Not Found</div>
+    <a href=""/"">Quay về trang chủ FruitShop</a>
+  </div>
+</body>
+</html>");
+            }
             else
             {
                 context.Response.ContentType = "text/plain; charset=utf-8";

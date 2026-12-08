@@ -14,6 +14,7 @@ using System.Text;
 using Microsoft.AspNetCore.Http;
 
 using FruitShop.Filters;
+using FruitShop.Services;
 
 namespace FruitShop.Controllers
 {
@@ -21,7 +22,12 @@ namespace FruitShop.Controllers
     public class SuppliersController : Controller
     {
         private readonly FruitShopContext _context;
-        public SuppliersController(FruitShopContext context) { _context = context; }
+        private readonly UploadSecurityService _uploadSecurity;
+        public SuppliersController(FruitShopContext context, UploadSecurityService uploadSecurity)
+        {
+            _context = context;
+            _uploadSecurity = uploadSecurity;
+        }
 
         public async Task<IActionResult> Index(int page = 1, int pageSize = 10, string searchTerm = "", byte? status = null)
         {
@@ -140,9 +146,12 @@ namespace FruitShop.Controllers
             if (file == null || file.Length == 0)
                 return BadRequest(new { success = false, message = "Chưa chọn file để nhập." });
 
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (ext != ".csv" && ext != ".xlsx")
-                return BadRequest(new { success = false, message = "Chỉ hỗ trợ file .csv hoặc .xlsx." });
+            var ip = HttpContext?.Connection?.RemoteIpAddress?.ToString();
+            var uploadCheck = await _uploadSecurity.InspectUploadAsync(file, UploadProfile.SpreadsheetImport, ip, Request?.Path.Value);
+            if (!uploadCheck.IsAllowed)
+                return BadRequest(new { success = false, message = uploadCheck.Message });
+
+            var ext = uploadCheck.Extension;
 
             var errorLines = new List<string>();
             var newItems = new List<Supplier>();

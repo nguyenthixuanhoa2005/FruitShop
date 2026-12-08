@@ -29,41 +29,30 @@ namespace FruitShop.Controllers
         private readonly FruitShopContext _context;
         private readonly Cloudinary _cloudinary;
         private readonly ISearchService _searchService;
+        private readonly UploadSecurityService _uploadSecurity;
         private const string INDEX_NAME = "products";
 
-        public AdminProductsController(FruitShopContext context, Microsoft.Extensions.Configuration.IConfiguration configuration, ISearchService searchService)
+        public AdminProductsController(FruitShopContext context, Microsoft.Extensions.Configuration.IConfiguration configuration, ISearchService searchService, UploadSecurityService uploadSecurity)
         {
             _context = context;
             _searchService = searchService;
+            _uploadSecurity = uploadSecurity;
             var account = new Account(configuration["CloudinarySettings:CloudName"], configuration["CloudinarySettings:ApiKey"], configuration["CloudinarySettings:ApiSecret"]);
             _cloudinary = new Cloudinary(account);
         }
-
-        private static readonly HashSet<string> AllowedProductImageExtensions = new(StringComparer.OrdinalIgnoreCase)
-        {
-            ".jpg", ".jpeg", ".png", ".webp", ".gif"
-        };
 
         private async Task<string> UploadToCloudinary(IFormFile file)
         {
             if (file == null || file.Length == 0) return null;
 
-            var safeName = PathSecurityService.SanitizeDownloadFileName(file.FileName, "image.jpg");
-            var ext = Path.GetExtension(safeName).ToLowerInvariant();
-            if (!AllowedProductImageExtensions.Contains(ext))
+            var ip = HttpContext?.Connection?.RemoteIpAddress?.ToString();
+            var inspection = await _uploadSecurity.InspectUploadAsync(file, UploadProfile.ProductImage, ip, HttpContext?.Request?.Path.Value);
+            if (!inspection.IsAllowed)
             {
-                throw new Exception("Chỉ chấp nhận tệp ảnh định dạng .jpg, .jpeg, .png, .webp, .gif.");
+                throw new Exception(inspection.Message);
             }
 
-            if (string.IsNullOrWhiteSpace(file.ContentType) || !file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new Exception("Loại MIME của tệp tải lên không phải hình ảnh hợp lệ.");
-            }
-
-            if (file.Length > 5 * 1024 * 1024)
-            {
-                throw new Exception("Kích thước ảnh vượt quá giới hạn 5 MB.");
-            }
+            var safeName = inspection.SafeFileName;
 
             try 
             {
@@ -609,9 +598,12 @@ namespace FruitShop.Controllers
             if (file == null || file.Length == 0)
                 return BadRequest(new { success = false, message = "Chưa chọn file để nhập." });
 
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (ext != ".csv" && ext != ".xlsx")
-                return BadRequest(new { success = false, message = "Chỉ hỗ trợ file .csv hoặc .xlsx." });
+            var ip = HttpContext?.Connection?.RemoteIpAddress?.ToString();
+            var uploadCheck = await _uploadSecurity.InspectUploadAsync(file, UploadProfile.SpreadsheetImport, ip, Request?.Path.Value);
+            if (!uploadCheck.IsAllowed)
+                return BadRequest(new { success = false, message = uploadCheck.Message });
+
+            var ext = uploadCheck.Extension;
 
             var headerMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {

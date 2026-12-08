@@ -14,6 +14,7 @@ using System.Xml.Serialization;
 using System.Text;
 
 using FruitShop.Filters;
+using FruitShop.Services;
 
 namespace FruitShop.Controllers
 {
@@ -22,12 +23,14 @@ namespace FruitShop.Controllers
     {
         private readonly FruitShopContext _context;
         private readonly ISearchService _searchService;
+        private readonly UploadSecurityService _uploadSecurity;
         private const string INDEX_NAME = "categories";
 
-        public CategoriesController(FruitShopContext context, ISearchService searchService)
+        public CategoriesController(FruitShopContext context, ISearchService searchService, UploadSecurityService uploadSecurity)
         {
             _context = context;
             _searchService = searchService;
+            _uploadSecurity = uploadSecurity;
         }
 
         public async Task<IActionResult> Index(int page = 1, int pageSize = 10, string searchTerm = "", int? fParentId = null, byte? fStatus = null)
@@ -160,11 +163,14 @@ namespace FruitShop.Controllers
         public async Task<IActionResult> Import(IFormFile file)
         {
             if (file == null || file.Length == 0) return Json(new { success = false, message = "Vui lòng chọn file Excel hoặc CSV" });
-            
-            var extension = Path.GetExtension(file.FileName).ToLower();
-            if (extension != ".xlsx" && extension != ".csv") {
-                return Json(new { success = false, message = "Chỉ hỗ trợ định dạng .xlsx và .csv" });
+
+            var ip = HttpContext?.Connection?.RemoteIpAddress?.ToString();
+            var uploadCheck = await _uploadSecurity.InspectUploadAsync(file, UploadProfile.SpreadsheetImport, ip, Request?.Path.Value);
+            if (!uploadCheck.IsAllowed) {
+                return Json(new { success = false, message = uploadCheck.Message });
             }
+
+            var extension = uploadCheck.Extension;
 
             var newItems = new List<Category>();
             var errors = new List<string>();

@@ -46,6 +46,7 @@ namespace FruitShop.Services
         private readonly IDataProtector _signedUrlProtector;
         private readonly Cloudinary? _cloudinary;
         private readonly ILogger<SecureFileStorageService> _logger;
+        private readonly UploadSecurityService _uploadSecurity;
 
         public string StorageRoot => _storageRoot;
         public bool IsCloudConfigured => _cloudinary != null;
@@ -54,8 +55,10 @@ namespace FruitShop.Services
             IWebHostEnvironment env,
             IConfiguration configuration,
             IDataProtectionProvider dataProtectionProvider,
+            UploadSecurityService uploadSecurity,
             ILogger<SecureFileStorageService> logger)
         {
+            _uploadSecurity = uploadSecurity;
             _logger = logger;
             _signedUrlProtector = dataProtectionProvider.CreateProtector("FruitShop.SignedFileUrl.v1");
 
@@ -102,33 +105,21 @@ namespace FruitShop.Services
             string category = "Document",
             int? orderId = null)
         {
-            if (file == null || file.Length == 0)
+            var inspection = await _uploadSecurity.InspectUploadAsync(file, UploadProfile.PrivateDocument, null, "/Files/Upload");
+            if (!inspection.IsAllowed)
             {
-                return new FileUploadOutcome(false, "Vui lòng chọn tệp cần tải lên.", null);
+                return new FileUploadOutcome(false, inspection.Message, null);
             }
 
-            if (file.Length > MaxFileSizeBytes)
-            {
-                return new FileUploadOutcome(false, "Kích thước tệp vượt quá giới hạn cho phép (tối đa 10 MB).", null);
-            }
-
-            var safeOriginalName = PathSecurityService.SanitizeDownloadFileName(file.FileName);
-            var ext = Path.GetExtension(safeOriginalName).ToLowerInvariant();
-            if (!AllowedExtensions.TryGetValue(ext, out var canonicalMime))
-            {
-                return new FileUploadOutcome(false, "Định dạng tệp không được phép. Chỉ chấp nhận: .pdf, .png, .jpg, .webp, .txt, .csv, .xlsx, .docx.", null);
-            }
+            var safeOriginalName = inspection.SafeFileName;
+            var ext = inspection.Extension;
+            var canonicalMime = AllowedExtensions[ext];
 
             byte[] buffer;
             using (var ms = new MemoryStream())
             {
                 await file.CopyToAsync(ms);
                 buffer = ms.ToArray();
-            }
-
-            if (!ValidateMagicBytes(ext, buffer))
-            {
-                return new FileUploadOutcome(false, "Nội dung tệp không khớp với định dạng mở rộng đã khai báo.", null);
             }
 
             var id = Guid.NewGuid();
@@ -366,28 +357,6 @@ namespace FruitShop.Services
             {
                 _logger.LogWarning(ex, "Lỗi đồng bộ tệp đặc thù lên Cloudinary Private (sử dụng bản lưu PrivateStorage ngoài wwwroot).");
             }
-        }
-
-        private static bool ValidateMagicBytes(string ext, byte[] bytes)
-        {
-            if (bytes.Length == 0) return false;
-
-            return ext switch
-            {
-                ".png" => bytes.Length >= 8 &&
-                          bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47,
-                ".jpg" or ".jpeg" => bytes.Length >= 3 &&
-                          bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
-                ".webp" => bytes.Length >= 12 &&
-                          bytes[0] == (byte)'R' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F' && bytes[3] == (byte)'F' &&
-                          bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P',
-                ".pdf" => bytes.Length >= 4 &&
-                          bytes[0] == (byte)'%' && bytes[1] == (byte)'P' && bytes[2] == (byte)'D' && bytes[3] == (byte)'F',
-                ".xlsx" or ".docx" => bytes.Length >= 4 &&
-                          bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04,
-                ".txt" or ".csv" => !bytes.Contains((byte)0),
-                _ => false
-            };
         }
 
         private static string BuildInvoiceHtml(Order order)

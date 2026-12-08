@@ -60,6 +60,7 @@
                                 <li><strong>Kiểm soát đầu vào &amp; chống giả mạo:</strong> Mọi biểu mẫu gửi dữ liệu đều được xác thực phía máy chủ, lọc mã độc XSS qua tầng Middleware và bảo vệ bằng Anti-Forgery Token (chống CSRF), kết hợp các HTTP Security Headers (CSP, X-Frame-Options, X-Content-Type-Options).</li>
                                 <li><strong>Phòng chống Self-XSS:</strong> Người dùng tuyệt đối không sao chép hoặc dán mã JavaScript lạ vào Console trình duyệt (F12) theo lời dụ dỗ nhận thưởng/khuyến mãi để tránh bị đánh cắp phiên đăng nhập.</li>
                                 <li><strong>Phòng chống LFI/LFD &amp; Bảo vệ tệp:</strong> Hóa đơn và chứng từ đặc thù được lưu bên ngoài thư mục <code>wwwroot</code> và trên Cloud riêng tư, chỉ truy cập qua mã định danh GUID hoặc liên kết có chữ ký hết hạn sau 5 phút; hệ thống chặn hoàn toàn truy cập đường dẫn tương đối (<code>../</code>) và các tệp cấu hình/sao lưu nhạy cảm.</li>
+                                <li><strong>Phòng chống RFI &amp; Thực thi mã từ bên ngoài:</strong> Máy chủ chặn tuyệt đối việc nạp tệp/URL từ nguồn không tin cậy, kiểm tra chặt Magic Bytes và chữ ký mã độc/webshell trên mọi tệp tải lên, tắt quyền thực thi trong thư mục tĩnh và cách ly các tác vụ xử lý đặc thù trong Sandbox tự giải phóng ngay sau khi hoàn tất.</li>
                             </ul>
                         </section>
 

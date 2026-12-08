@@ -1,0 +1,15 @@
+# Mẫu container cách ly thực thi đặc thù (Chương 6 - RFI & Sandbox Isolation)
+# Chạy bằng: docker build -f Dockerfile.sandbox -t fruitshop-sandbox .
+# Khởi chạy cô lập:
+#   docker run --rm --network=none --read-only --cap-drop=ALL --memory=128m --cpus=0.5 --pids-limit=32 -v <sandbox_dir>:/sandbox:ro fruitshop-sandbox
+
+FROM mcr.microsoft.com/dotnet/runtime:8.0-alpine
+
+# Tạo tài khoản không đặc quyền (non-root user)
+RUN addgroup -S sandboxgrp && adduser -S sandboxusr -G sandboxgrp
+
+WORKDIR /sandbox
+USER sandboxusr
+
+# Không mở cổng mạng, không cài công cụ biên dịch/shell nâng cao
+ENTRYPOINT ["dotnet", "--info"]
