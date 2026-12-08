@@ -23,3 +23,6 @@ Thumbs.db
 
 # Node modules if any
 node_modules/
+
+# Private file storage outside wwwroot (Chapter 5 LFI/LFD)
+PrivateStorage/

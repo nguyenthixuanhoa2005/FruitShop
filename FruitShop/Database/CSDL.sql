@@ -297,5 +297,28 @@ CREATE INDEX idx_coupons_code ON coupons(code);
 CREATE INDEX idx_orders_coupon ON orders(coupon_id);
 CREATE INDEX idx_coupon_usage_user ON coupon_usages(user_id);
 
+-- Bảng metadata tệp đặc thù (hóa đơn, hồ sơ, chứng từ) lưu ngoài wwwroot & cloud riêng tư (Chương 5 LFI/LFD)
+IF OBJECT_ID('dbo.user_files', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.user_files (
+        id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+        owner_id INT NOT NULL,
+        order_id INT NULL,
+        category NVARCHAR(50) NOT NULL DEFAULT N'Document',
+        original_name NVARCHAR(255) NOT NULL,
+        stored_name NVARCHAR(255) NOT NULL,
+        content_type NVARCHAR(100) NOT NULL,
+        file_size BIGINT NOT NULL,
+        cloud_public_id NVARCHAR(500) NULL,
+        cloud_resource_type NVARCHAR(30) NULL,
+        is_cloud_synced BIT NOT NULL DEFAULT 0,
+        created_at DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE NO ACTION
+    );
+    CREATE INDEX idx_user_files_owner_created ON dbo.user_files(owner_id, created_at DESC);
+    CREATE INDEX idx_user_files_order ON dbo.user_files(order_id);
+END;
+
 --lệnh chạy kiểm tra lại dữ liệu phone mã hóa
 SELECT id, email, phone FROM Users WHERE phone IS NOT NULL

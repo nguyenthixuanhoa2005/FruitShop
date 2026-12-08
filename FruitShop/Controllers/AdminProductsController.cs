@@ -39,17 +39,40 @@ namespace FruitShop.Controllers
             _cloudinary = new Cloudinary(account);
         }
 
+        private static readonly HashSet<string> AllowedProductImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".webp", ".gif"
+        };
+
         private async Task<string> UploadToCloudinary(IFormFile file)
         {
             if (file == null || file.Length == 0) return null;
+
+            var safeName = PathSecurityService.SanitizeDownloadFileName(file.FileName, "image.jpg");
+            var ext = Path.GetExtension(safeName).ToLowerInvariant();
+            if (!AllowedProductImageExtensions.Contains(ext))
+            {
+                throw new Exception("Chỉ chấp nhận tệp ảnh định dạng .jpg, .jpeg, .png, .webp, .gif.");
+            }
+
+            if (string.IsNullOrWhiteSpace(file.ContentType) || !file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new Exception("Loại MIME của tệp tải lên không phải hình ảnh hợp lệ.");
+            }
+
+            if (file.Length > 5 * 1024 * 1024)
+            {
+                throw new Exception("Kích thước ảnh vượt quá giới hạn 5 MB.");
+            }
+
             try 
             {
                 using var stream = file.OpenReadStream();
                 var uploadParams = new ImageUploadParams
                 {
-                    File = new FileDescription(file.FileName, stream),
+                    File = new FileDescription(safeName, stream),
                     Folder = "FruitShop/Products",
-                    DisplayName = file.FileName,
+                    DisplayName = safeName,
                     // Tối ưu hóa: Tự động nén và chọn định dạng tốt nhất (WebP/AVIF)
                     Transformation = new Transformation().Quality("auto").FetchFormat("auto")
                 };

@@ -56,6 +56,8 @@ builder.Services.AddDataProtection()
 builder.Services.AddSingleton<FruitShop.Services.SensitiveDataService>();
 builder.Services.AddSingleton<FruitShop.Services.XssSanitizerService>();
 builder.Services.AddSingleton<FruitShop.Services.AuthTokenService>();
+builder.Services.AddSingleton<FruitShop.Services.PathSecurityService>();
+builder.Services.AddSingleton<FruitShop.Services.SecureFileStorageService>();
 builder.Services.AddSingleton<FruitShop.Interfaces.ISearchService, FruitShop.Services.MeiliSearchService>();
 builder.Services.AddScoped<FruitShop.Services.MeiliSearchSyncService>();
 builder.Services.AddScoped<FruitShop.Services.PasswordPolicyService>();
@@ -135,6 +137,9 @@ app.UseCookiePolicy(new CookiePolicyOptions
     MinimumSameSitePolicy = SameSiteMode.Lax
 });
 
+// Tầng middleware phòng chống LFI / LFD / Path Traversal trước StaticFiles và Routing
+app.UseMiddleware<FruitShop.Middleware.LfiLfdProtectionMiddleware>();
+
 app.UseStaticFiles();
 app.UseRouting();
 
@@ -160,6 +165,50 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+// Đảm bảo bảng user_files tồn tại (Chương 5 LFI/LFD)
+using (var scope = app.Services.CreateScope())
+{
+    try
+    {
+        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var rawConn = config.GetConnectionString("MyProductDb");
+        if (!string.IsNullOrWhiteSpace(rawConn))
+        {
+            var csb = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(rawConn) { ConnectTimeout = 2 };
+            using var conn = new Microsoft.Data.SqlClient.SqlConnection(csb.ConnectionString);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+                IF OBJECT_ID('dbo.user_files', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.user_files (
+                        id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+                        owner_id INT NOT NULL,
+                        order_id INT NULL,
+                        category NVARCHAR(50) NOT NULL CONSTRAINT DF_user_files_category DEFAULT N'Document',
+                        original_name NVARCHAR(255) NOT NULL,
+                        stored_name NVARCHAR(255) NOT NULL,
+                        content_type NVARCHAR(100) NOT NULL,
+                        file_size BIGINT NOT NULL,
+                        cloud_public_id NVARCHAR(500) NULL,
+                        cloud_resource_type NVARCHAR(30) NULL,
+                        is_cloud_synced BIT NOT NULL CONSTRAINT DF_user_files_cloud_synced DEFAULT 0,
+                        created_at DATETIME2 NOT NULL CONSTRAINT DF_user_files_created_at DEFAULT GETUTCDATE(),
+                        CONSTRAINT FK_user_files_users FOREIGN KEY (owner_id) REFERENCES dbo.users(id) ON DELETE CASCADE,
+                        CONSTRAINT FK_user_files_orders FOREIGN KEY (order_id) REFERENCES dbo.orders(id) ON DELETE NO ACTION
+                    );
+                    CREATE INDEX idx_user_files_owner_created ON dbo.user_files(owner_id, created_at DESC);
+                    CREATE INDEX idx_user_files_order ON dbo.user_files(order_id);
+                END";
+            cmd.ExecuteNonQuery();
+        }
+    }
+    catch
+    {
+        // Bỏ qua nếu CSDL chưa sẵn sàng tại thời điểm khởi động
+    }
+}
 
 // AdminSeed: đọc từ User Secrets hoặc biến môi trường (không hard-code mật khẩu)
 using (var scope = app.Services.CreateScope())

@@ -47,6 +47,8 @@ public partial class FruitShopContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
+    public virtual DbSet<UserFile> UserFiles { get; set; }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
 #warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
         => optionsBuilder.UseSqlServer("Server=.;Database=fruit_shop;Trusted_Connection=True;TrustServerCertificate=True;");
@@ -565,6 +567,38 @@ public partial class FruitShopContext : DbContext
             entity.Property(e => e.ResolutionNote).HasColumnName("resolution_note");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())").HasColumnName("created_at");
             entity.Property(e => e.ResolvedAt).HasColumnName("resolved_at");
+        });
+
+        modelBuilder.Entity<UserFile>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("user_files");
+
+            entity.HasIndex(e => new { e.OwnerId, e.CreatedAt }, "idx_user_files_owner_created");
+            entity.HasIndex(e => e.OrderId, "idx_user_files_order");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.OrderId).HasColumnName("order_id");
+            entity.Property(e => e.Category).HasMaxLength(50).HasDefaultValue("Document").HasColumnName("category");
+            entity.Property(e => e.OriginalName).HasMaxLength(255).HasColumnName("original_name");
+            entity.Property(e => e.StoredName).HasMaxLength(255).HasColumnName("stored_name");
+            entity.Property(e => e.ContentType).HasMaxLength(100).HasColumnName("content_type");
+            entity.Property(e => e.FileSize).HasColumnName("file_size");
+            entity.Property(e => e.CloudPublicId).HasMaxLength(500).HasColumnName("cloud_public_id");
+            entity.Property(e => e.CloudResourceType).HasMaxLength(30).HasColumnName("cloud_resource_type");
+            entity.Property(e => e.IsCloudSynced).HasDefaultValue(false).HasColumnName("is_cloud_synced");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())").HasColumnName("created_at");
+
+            entity.HasOne(d => d.Owner).WithMany()
+                .HasForeignKey(d => d.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_user_files_users");
+
+            entity.HasOne(d => d.Order).WithMany()
+                .HasForeignKey(d => d.OrderId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("FK_user_files_orders");
         });
 
         OnModelCreatingPartial(modelBuilder);

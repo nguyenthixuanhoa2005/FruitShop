@@ -1,0 +1,171 @@
+@model IEnumerable<FruitShop.Models.UserFile>
+@using FruitShop.Services
+@{
+    ViewData["Title"] = "Phòng chống LFI / LFD & Lưu trữ an toàn";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var blockedEvents = ViewBag.BlockedEvents as IReadOnlyList<LfiBlockedEvent> ?? Array.Empty<LfiBlockedEvent>();
+    string storageRoot = ViewBag.StorageRoot?.ToString() ?? "";
+    bool isCloud = ViewBag.IsCloudConfigured == true;
+}
+
+<style>
+    .lfi-card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        color: var(--text-main);
+    }
+    .lfi-table {
+        color: var(--text-main) !important;
+        --bs-table-bg: transparent;
+        --bs-table-border-color: var(--border-color);
+    }
+    .lfi-muted {
+        color: var(--text-muted) !important;
+    }
+</style>
+
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold mb-1">
+                <i class="bi bi-file-earmark-lock2 text-success me-2"></i>Phòng chống LFI / LFD &amp; Lưu trữ tệp an toàn
+            </h3>
+            <p class="lfi-muted small mb-0">
+                Kiểm soát truy cập tệp bằng GUID, chuẩn hóa đường dẫn ngoài <code>wwwroot</code>, chặn đuôi nhạy cảm (<code>web.config</code> + Middleware) và Cloud Private Signed URL.
+            </p>
+        </div>
+        <a asp-controller="Files" asp-action="Index" class="btn btn-outline-success btn-sm px-3">
+            <i class="bi bi-folder2-open me-1"></i>Kho tệp cá nhân
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="lfi-card rounded-4 p-3 shadow-sm h-100">
+                <div class="small lfi-muted text-uppercase fw-semibold mb-1">Thư mục PrivateStorage (Ngoài wwwroot)</div>
+                <div class="fw-bold text-success small text-break"><code>@storageRoot</code></div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="lfi-card rounded-4 p-3 shadow-sm h-100">
+                <div class="small lfi-muted text-uppercase fw-semibold mb-1">Cloud Storage (Cloudinary Private)</div>
+                <div class="fw-bold">
+                    @if (isCloud)
+                    {
+                        <span class="badge bg-success">Đã kích hoạt (Signed URL 5 phút)</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Chế độ Local Private + Token 5 phút</span>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="lfi-card rounded-4 p-3 shadow-sm h-100">
+                <div class="small lfi-muted text-uppercase fw-semibold mb-1">Số tệp đặc thù &amp; Số lần chặn LFI/LFD</div>
+                <div class="fw-bold fs-5">@Model.Count() tệp &bull; <span class="text-danger">@blockedEvents.Count lượt chặn</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Nhật ký chặn LFI / LFD gần đây -->
+    <div class="lfi-card rounded-4 overflow-hidden shadow-sm mb-4">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0"><i class="bi bi-shield-x text-danger me-2"></i>Nhật ký chặn LFI / LFD &amp; Path Traversal (Middleware)</h5>
+            <span class="badge bg-danger-subtle text-danger border border-danger">@blockedEvents.Count sự kiện</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table lfi-table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase lfi-muted">
+                        <th>Thời gian</th>
+                        <th>IP</th>
+                        <th>Method &amp; Path</th>
+                        <th>Tham số / Payload</th>
+                        <th>Luật phát hiện</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (blockedEvents.Any())
+                    {
+                        foreach (var ev in blockedEvents)
+                        {
+                            <tr>
+                                <td class="small lfi-muted">@ev.TimestampUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                <td><code>@ev.ClientIp</code></td>
+                                <td class="small"><span class="badge bg-secondary">@ev.Method</span> <code>@ev.Path</code></td>
+                                <td class="small"><strong>@ev.ParameterName:</strong> <code class="text-danger">@ev.RawPayload</code></td>
+                                <td><span class="badge bg-danger">@ev.MatchedRule</span></td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center lfi-muted py-4">Chưa phát hiện lượt dò quét LFI/LFD nào trong phiên chạy hiện tại.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Danh sách tệp đặc thù đang quản lý -->
+    <div class="lfi-card rounded-4 overflow-hidden shadow-sm">
+        <div class="p-3 border-bottom">
+            <h5 class="fw-bold mb-0"><i class="bi bi-files text-primary me-2"></i>Danh sách tệp đặc thù theo GUID</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table lfi-table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase lfi-muted">
+                        <th>GUID</th>
+                        <th>Chủ sở hữu</th>
+                        <th>Tên gốc</th>
+                        <th>Loại</th>
+                        <th>Cloud Private</th>
+                        <th>Ngày tạo</th>
+                        <th class="text-end">Tải xuống</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        foreach (var f in Model)
+                        {
+                            <tr>
+                                <td><code class="small">@f.Id</code></td>
+                                <td class="small">@(f.Owner?.Email ?? $"User #{f.OwnerId}")</td>
+                                <td class="fw-semibold">@f.OriginalName</td>
+                                <td><span class="badge bg-light text-dark border">@f.Category</span></td>
+                                <td>
+                                    @if (f.IsCloudSynced)
+                                    {
+                                        <span class="badge bg-info text-dark">Đã đồng bộ</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Local Private</span>
+                                    }
+                                </td>
+                                <td class="small lfi-muted">@f.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="text-end">
+                                    <a asp-controller="Files" asp-action="Download" asp-route-id="@f.Id" class="btn btn-sm btn-outline-success">
+                                        <i class="bi bi-download me-1"></i>Tải (ID)
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center lfi-muted py-4">Chưa có tệp đặc thù nào được lưu trữ.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

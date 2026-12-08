@@ -1,0 +1,221 @@
+@model IEnumerable<FruitShop.Models.UserFile>
+@{
+    ViewData["Title"] = "Tài liệu & Hóa đơn bảo mật";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    bool isCloud = ViewBag.IsCloudConfigured == true;
+}
+
+<div class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold text-success mb-1">
+                <i class="fas fa-file-shield me-2"></i>Kho Tài Liệu &amp; Hóa Đơn An Toàn
+            </h2>
+            <p class="text-muted mb-0">
+                Mọi tệp đặc thù được lưu bên ngoài <code>wwwroot</code> với tên ngẫu nhiên (GUID), kiểm tra quyền sở hữu và hỗ trợ liên kết Cloud có chữ ký hết hạn sau 5 phút.
+            </p>
+        </div>
+        <a asp-controller="Account" asp-action="Index" class="btn btn-outline-success rounded-pill px-4">
+            <i class="fas fa-arrow-left me-2"></i>Về tài khoản
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="fas fa-check-circle me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="fas fa-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="fas fa-cloud-upload-alt text-success me-2"></i>Tải lên chứng từ / hồ sơ</h5>
+                <form asp-action="Upload" asp-controller="Files" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">Loại tài liệu</label>
+                        <select name="category" class="form-select rounded-3">
+                            <option value="Document">Hồ sơ / Chứng từ</option>
+                            <option value="Receipt">Biên lai thanh toán</option>
+                            <option value="Other">Tài liệu khác</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">Chọn tệp (tối đa 10 MB)</label>
+                        <input type="file" name="file" class="form-control rounded-3"
+                               accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.xlsx,.docx" required />
+                        <div class="form-text small">
+                            Hỗ trợ: <code>.pdf, .png, .jpg, .webp, .txt, .csv, .xlsx, .docx</code>. Hệ thống kiểm tra chữ ký nhị phân (magic bytes) và chặn Path Traversal.
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold w-100">
+                        <i class="fas fa-lock me-2"></i>Lưu trữ an toàn
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-light">
+                <h5 class="fw-bold mb-3"><i class="fas fa-shield-alt text-success me-2"></i>Cơ chế phòng chống LFI &amp; LFD đang hoạt động</h5>
+                <ul class="list-unstyled text-muted small mb-0 d-grid gap-2">
+                    <li><i class="fas fa-check text-success me-2"></i><strong>Truy cập bằng GUID:</strong> Chỉ cho phép tải qua <code>/Files/Download/{GUID}</code>, từ chối mọi đường dẫn tên tệp trực tiếp (trả về <code>404</code>).</li>
+                    <li><i class="fas fa-check text-success me-2"></i><strong>Chuẩn hóa đường dẫn:</strong> Kiểm tra <code>Path.GetFullPath</code> luôn nằm trong thư mục riêng tư ngoài <code>wwwroot</code>.</li>
+                    <li><i class="fas fa-check text-success me-2"></i><strong>Kiểm soát sở hữu:</strong> Chỉ chủ sở hữu tài khoản hoặc Quản trị viên mới được tải hoặc tạo link ký.</li>
+                    <li><i class="fas fa-check text-success me-2"></i><strong>Lưu trữ Cloud riêng tư:</strong> @(isCloud ? "Đã kết nối Cloudinary Private (authenticated) kèm URL có chữ ký thời hạn 5 phút." : "Sử dụng PrivateStorage ngoài wwwroot kèm Token chữ ký DataProtection 5 phút.")</li>
+                    <li><i class="fas fa-check text-success me-2"></i><strong>Chặn tệp nhạy cảm:</strong> Middleware &amp; IIS Request Filtering chặn truy cập <code>.bak, .sql, .log, .pdb, appsettings.json, web.config</code>.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0"><i class="fas fa-file-alt text-success me-2"></i>Danh sách tệp của bạn</h5>
+            <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2">@Model.Count() tệp</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tên tệp</th>
+                        <th>Mã GUID</th>
+                        <th>Phân loại</th>
+                        <th>Dung lượng</th>
+                        <th>Cloud</th>
+                        <th>Ngày tạo</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@item.OriginalName</td>
+                                <td><code class="small">@item.Id</code></td>
+                                <td><span class="badge bg-light text-dark border">@item.Category</span></td>
+                                <td class="small text-muted">@((item.FileSize / 1024.0).ToString("N1")) KB</td>
+                                <td>
+                                    @if (item.IsCloudSynced)
+                                    {
+                                        <span class="badge bg-info text-dark"><i class="fas fa-cloud me-1"></i>Private Cloud</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Private Local</span>
+                                    }
+                                </td>
+                                <td class="small text-muted">@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-2">
+                                        <a asp-action="Download" asp-route-id="@item.Id" class="btn btn-sm btn-outline-success rounded-pill px-3">
+                                            <i class="fas fa-download me-1"></i>Tải (ID)
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-signed-url" data-id="@item.Id">
+                                            <i class="fas fa-link me-1"></i>Link 5 phút
+                                        </button>
+                                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Xóa tệp này?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Xóa">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-5">
+                                Bạn chưa có tài liệu riêng tư nào. Hãy tải lên tài liệu hoặc tải hóa đơn từ trang chi tiết đơn hàng.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal hiển thị Signed URL 5 phút -->
+<div class="modal fade" id="signedUrlModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold text-success"><i class="fas fa-clock me-2"></i>Đường dẫn tải có chữ ký (Hết hạn sau 5 phút)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    Tệp: <strong id="signedFileName"></strong> &bull; Hết hạn lúc: <strong id="signedExpiresAt" class="text-danger"></strong>
+                </p>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">1. Đường dẫn Server có chữ ký DataProtection (5 phút):</label>
+                    <div class="input-group">
+                        <input type="text" id="localSignedInput" class="form-control form-control-sm" readonly />
+                        <a id="localSignedOpen" href="#" target="_blank" class="btn btn-sm btn-success">Mở tải</a>
+                    </div>
+                </div>
+                <div id="cloudSignedBlock" class="d-none">
+                    <label class="form-label small fw-bold">2. Đường dẫn Cloudinary Private có chữ ký HMAC (5 phút):</label>
+                    <div class="input-group">
+                        <input type="text" id="cloudSignedInput" class="form-control form-control-sm" readonly />
+                        <a id="cloudSignedOpen" href="#" target="_blank" class="btn btn-sm btn-primary">Mở Cloud</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.btn-signed-url').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const id = this.dataset.id;
+                const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+                fetch('/Files/GenerateSignedUrl/' + id, {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token }
+                })
+                .then(r => r.json())
+                .then(res => {
+                    if (!res.success) {
+                        alert(res.message || 'Không thể tạo liên kết.');
+                        return;
+                    }
+                    document.getElementById('signedFileName').textContent = res.fileName;
+                    document.getElementById('signedExpiresAt').textContent = res.expiresAtLocal;
+                    document.getElementById('localSignedInput').value = res.localSignedUrl;
+                    document.getElementById('localSignedOpen').href = res.localSignedUrl;
+
+                    const cloudBlock = document.getElementById('cloudSignedBlock');
+                    if (res.cloudSignedUrl) {
+                        document.getElementById('cloudSignedInput').value = res.cloudSignedUrl;
+                        document.getElementById('cloudSignedOpen').href = res.cloudSignedUrl;
+                        cloudBlock.classList.remove('d-none');
+                    } else {
+                        cloudBlock.classList.add('d-none');
+                    }
+
+                    const modal = new bootstrap.Modal(document.getElementById('signedUrlModal'));
+                    modal.show();
+                });
+            });
+        });
+    </script>
+}

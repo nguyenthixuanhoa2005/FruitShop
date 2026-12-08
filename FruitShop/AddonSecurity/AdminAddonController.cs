@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using FruitShop.Filters;
+using FruitShop.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
 namespace FruitShop.AddonSecurity
 {
+    [AdminSecurityFilter]
     [Route("AdminAddon")]
     public class AdminAddonController : Controller
     {
@@ -37,7 +40,8 @@ namespace FruitShop.AddonSecurity
                 return View("Index");
             }
 
-            var extension = Path.GetExtension(addonFile.FileName).ToLowerInvariant();
+            var safeFileName = PathSecurityService.SanitizeDownloadFileName(addonFile.FileName, "addon.zip");
+            var extension = Path.GetExtension(safeFileName).ToLowerInvariant();
             if (extension != ".zip")
             {
                 ViewBag.Error = "Chỉ chấp nhận tệp nén định dạng .zip!";
@@ -45,7 +49,11 @@ namespace FruitShop.AddonSecurity
             }
 
             var tempDir = Path.Combine(Path.GetTempPath(), "FruitShop_Addon_" + Guid.NewGuid().ToString("N"));
-            var zipPath = Path.Combine(tempDir, addonFile.FileName);
+            if (!PathSecurityService.TryResolveSafePath(tempDir, safeFileName, out var zipPath))
+            {
+                ViewBag.Error = "Tên tệp Add-on không hợp lệ (nghi ngờ Path Traversal).";
+                return View("Index");
+            }
 
             try
             {
@@ -57,21 +65,47 @@ namespace FruitShop.AddonSecurity
 
                 var extractDir = Path.Combine(tempDir, "extracted");
                 Directory.CreateDirectory(extractDir);
-                ZipFile.ExtractToDirectory(zipPath, extractDir);
+
+                // Giải nén an toàn từng entry và kiểm tra Zip Slip (chặn ../ thoát khỏi thư mục tạm)
+                using (var archive = ZipFile.OpenRead(zipPath))
+                {
+                    foreach (var entry in archive.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name))
+                        {
+                            continue;
+                        }
+
+                        if (!PathSecurityService.TryResolveSafePath(extractDir, entry.FullName, out var destinationPath))
+                        {
+                            _logger.LogWarning("Phát hiện Zip Slip trong gói Add-on {Name}: entry={Entry}", safeFileName, entry.FullName);
+                            ViewBag.Error = $"Phát hiện đường dẫn độc hại (Zip Slip) bên trong tệp nén: '{entry.FullName}'.";
+                            return View("Index");
+                        }
+
+                        var destParent = Path.GetDirectoryName(destinationPath);
+                        if (!string.IsNullOrEmpty(destParent))
+                        {
+                            Directory.CreateDirectory(destParent);
+                        }
+
+                        entry.ExtractToFile(destinationPath, overwrite: true);
+                    }
+                }
 
                 // Quét bảo mật add-on
                 var findings = _scanner.ScanDirectory(extractDir);
 
                 if (findings.Any())
                 {
-                    _logger.LogWarning("Add-on {Name} có {Count} dấu hiệu đáng ngờ", addonFile.FileName, findings.Count);
-                    ViewBag.AddonName = addonFile.FileName;
+                    _logger.LogWarning("Add-on {Name} có {Count} dấu hiệu đáng ngờ", safeFileName, findings.Count);
+                    ViewBag.AddonName = safeFileName;
                     ViewBag.FindingsCount = findings.Count;
                     ViewBag.ExtractDir = extractDir;
                     return View("AddonWarning", findings);
                 }
 
-                ViewBag.Success = $"Gói Add-on '{addonFile.FileName}' đã được quét bảo mật thành công: KHÔNG phát hiện mã độc hại!";
+                ViewBag.Success = $"Gói Add-on '{safeFileName}' đã được quét bảo mật thành công: KHÔNG phát hiện mã độc hại!";
                 return View("Index");
             }
             catch (Exception ex)
@@ -82,7 +116,17 @@ namespace FruitShop.AddonSecurity
             }
             finally
             {
-                // Dọn dẹp nếu an toàn hoặc lỗi
+                try
+                {
+                    if (Directory.Exists(tempDir))
+                    {
+                        Directory.Delete(tempDir, recursive: true);
+                    }
+                }
+                catch
+                {
+                    // Bỏ qua lỗi dọn dẹp thư mục tạm
+                }
             }
         }
     }

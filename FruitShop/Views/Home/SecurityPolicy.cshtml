@@ -59,6 +59,7 @@
                                 <li><strong>Cookie phiên an toàn:</strong> Website chỉ sử dụng cookie cần thiết để duy trì phiên đăng nhập và giỏ hàng, được gắn đầy đủ các cờ bảo mật <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code> và tự động hết hạn sau 30 phút không hoạt động.</li>
                                 <li><strong>Kiểm soát đầu vào &amp; chống giả mạo:</strong> Mọi biểu mẫu gửi dữ liệu đều được xác thực phía máy chủ, lọc mã độc XSS qua tầng Middleware và bảo vệ bằng Anti-Forgery Token (chống CSRF), kết hợp các HTTP Security Headers (CSP, X-Frame-Options, X-Content-Type-Options).</li>
                                 <li><strong>Phòng chống Self-XSS:</strong> Người dùng tuyệt đối không sao chép hoặc dán mã JavaScript lạ vào Console trình duyệt (F12) theo lời dụ dỗ nhận thưởng/khuyến mãi để tránh bị đánh cắp phiên đăng nhập.</li>
+                                <li><strong>Phòng chống LFI/LFD &amp; Bảo vệ tệp:</strong> Hóa đơn và chứng từ đặc thù được lưu bên ngoài thư mục <code>wwwroot</code> và trên Cloud riêng tư, chỉ truy cập qua mã định danh GUID hoặc liên kết có chữ ký hết hạn sau 5 phút; hệ thống chặn hoàn toàn truy cập đường dẫn tương đối (<code>../</code>) và các tệp cấu hình/sao lưu nhạy cảm.</li>
                             </ul>
                         </section>
 

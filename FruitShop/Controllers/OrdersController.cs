@@ -10,10 +10,12 @@ namespace FruitShop.Controllers
     public class OrdersController : Controller
     {
         private readonly FruitShopContext _context;
+        private readonly SecureFileStorageService _storage;
 
-        public OrdersController(FruitShopContext context)
+        public OrdersController(FruitShopContext context, SecureFileStorageService storage)
         {
             _context = context;
+            _storage = storage;
         }
 
         // Danh sách đơn hàng của user
@@ -69,6 +71,30 @@ namespace FruitShop.Controllers
             ViewBag.ReviewedProductIds = reviewedProductIds;
 
             return View(order);
+        }
+
+        // Tải hóa đơn an toàn qua GUID (lưu ngoài wwwroot & đồng bộ Cloud riêng tư)
+        [HttpGet]
+        public async Task<IActionResult> DownloadInvoice(int id)
+        {
+            var userIdStr = HttpContext.Session.GetString("UserId");
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var userId))
+            {
+                return RedirectToAction("Login", "Home");
+            }
+
+            var order = await _context.Orders
+                .Include(o => o.OrderItems)
+                .ThenInclude(oi => oi.Product)
+                .FirstOrDefaultAsync(o => o.Id == id && o.UserId == userId);
+
+            if (order == null)
+            {
+                return NotFound();
+            }
+
+            var invoiceFile = await _storage.EnsureOrderInvoiceAsync(_context, order, userId);
+            return RedirectToAction("Download", "Files", new { id = invoiceFile.Id });
         }
 
         // Hủy đơn hàng
