@@ -33,6 +33,7 @@ builder.Services.AddSession(options =>
     options.IdleTimeout = TimeSpan.FromMinutes(30);
 
     // Bảo vệ cookie Session
+    options.Cookie.Name = FruitShop.Services.AuthTokenService.SessionCookieName;
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
@@ -53,6 +54,8 @@ builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(keysDirectory)
     .SetApplicationName("FruitShop");
 builder.Services.AddSingleton<FruitShop.Services.SensitiveDataService>();
+builder.Services.AddSingleton<FruitShop.Services.XssSanitizerService>();
+builder.Services.AddSingleton<FruitShop.Services.AuthTokenService>();
 builder.Services.AddSingleton<FruitShop.Interfaces.ISearchService, FruitShop.Services.MeiliSearchService>();
 builder.Services.AddScoped<FruitShop.Services.MeiliSearchSyncService>();
 builder.Services.AddScoped<FruitShop.Services.PasswordPolicyService>();
@@ -61,6 +64,18 @@ builder.Services.AddScoped<FruitShop.Services.PasswordPolicyService>();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "RequestVerificationToken";
+    options.Cookie.Name = FruitShop.Services.AuthTokenService.AntiforgeryCookieName;
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+});
+
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.CookieTempDataProviderOptions>(options =>
+{
+    options.Cookie.Name = FruitShop.Services.AuthTokenService.TempDataCookieName;
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.SameSite = SameSiteMode.Lax;
 });
 
 builder.Services.AddDbContext<FruitShop.Models.FruitShopContext>(options =>
@@ -95,6 +110,7 @@ app.Use(async (ctx, next) =>
     var headers = ctx.Response.Headers;
     headers["X-Content-Type-Options"] = "nosniff";
     headers["X-Frame-Options"] = "SAMEORIGIN";
+    headers["X-XSS-Protection"] = "1; mode=block";
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
     headers["Content-Security-Policy"] =
@@ -105,15 +121,40 @@ app.Use(async (ctx, next) =>
         "img-src 'self' data: blob: https://res.cloudinary.com https://qr.sepay.vn https://images.unsplash.com https://placehold.co https://ui-avatars.com https://via.placeholder.com; " +
         "frame-src 'self' https://www.google.com https://maps.google.com; " +
         "connect-src 'self' http://127.0.0.1:8000 https://nguyenthixuanhoa.id.vn https://cdn.jsdelivr.net https://cloudflareinsights.com; " +
+        "object-src 'none'; " +
+        "base-uri 'self'; " +
+        "form-action 'self'; " +
         "frame-ancestors 'self';";
     await next();
+});
+
+app.UseCookiePolicy(new CookiePolicyOptions
+{
+    HttpOnly = Microsoft.AspNetCore.CookiePolicy.HttpOnlyPolicy.Always,
+    Secure = CookieSecurePolicy.None,
+    MinimumSameSitePolicy = SameSiteMode.Lax
 });
 
 app.UseStaticFiles();
 app.UseRouting();
 
+// Tầng middleware lọc dữ liệu độc hại (XSS) trên Query, Form và JSON trước khi vào Controller
+app.UseMiddleware<FruitShop.Middleware.XssProtectionMiddleware>();
+
 // Sử dụng Session trước Authorization
 app.UseSession();
+
+// Kiểm tra tính toàn vẹn của AuthToken cookie gắn với phiên đăng nhập
+app.Use(async (ctx, next) =>
+{
+    var authTokenService = ctx.RequestServices.GetRequiredService<FruitShop.Services.AuthTokenService>();
+    if (!authTokenService.ValidateSessionAuthCookie(ctx))
+    {
+        authTokenService.ClearAuthCookies(ctx);
+    }
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapControllerRoute(

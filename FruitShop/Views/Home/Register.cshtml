@@ -20,11 +20,13 @@
         }
 
         <form asp-action="Register" asp-controller="Home" method="post" id="registerForm" novalidate>
+            @Html.AntiForgeryToken()
             <div class="mb-3">
                 <label asp-for="FullName" class="form-label">Họ và Tên</label>
                 <input asp-for="FullName" 
                      class="form-control" 
                      placeholder="Nhập họ và tên"
+                     autocomplete="name"
                      required>
                 <span asp-validation-for="FullName" class="text-danger small"></span>
             </div>
@@ -34,6 +36,7 @@
                 <input asp-for="Email" 
                      class="form-control" 
                      placeholder="Nhập email của bạn"
+                     autocomplete="email"
                      required>
                 <span asp-validation-for="Email" class="text-danger small"></span>
             </div>
@@ -42,7 +45,8 @@
                 <label asp-for="Phone" class="form-label">Số điện thoại</label>
                 <input asp-for="Phone" 
                      class="form-control" 
-                     placeholder="Nhập số điện thoại">
+                     placeholder="Nhập số điện thoại"
+                     autocomplete="tel">
                 <span asp-validation-for="Phone" class="text-danger small"></span>
             </div>
 
@@ -53,6 +57,7 @@
                          type="password"
                          class="form-control" 
                          placeholder="Nhập mật khẩu"
+                         autocomplete="new-password"
                          required>
                     <button class="btn btn-outline-secondary toggle-password" type="button" aria-label="Hiện/ẩn mật khẩu">
                         <i class="fas fa-eye"></i>

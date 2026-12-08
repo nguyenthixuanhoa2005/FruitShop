@@ -26,12 +26,14 @@
         }
 
         <form method="post" action="@Url.Action("Login", "Home")" id="loginForm">
+            @Html.AntiForgeryToken()
             <input type="hidden" asp-for="ReturnUrl" />
             <div class="mb-3">
                 <label asp-for="Email" class="form-label">Tên đăng nhập (Email)</label>
                 <input asp-for="Email"
                        class="form-control"
                        placeholder="Nhập email của bạn"
+                       autocomplete="email"
                        required>
                 <span asp-validation-for="Email" class="text-danger small"></span>
             </div>
@@ -43,6 +45,7 @@
                            type="password"
                            class="form-control"
                            placeholder="Nhập mật khẩu"
+                           autocomplete="current-password"
                            required>
                     <button class="btn btn-outline-secondary toggle-password" type="button" aria-label="Hiện/ẩn mật khẩu">
                         <i class="fas fa-eye"></i>
@@ -219,7 +222,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            var successMessage = '@Html.Raw(TempData["SuccessMessage"])';
+            var successMessage = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["SuccessMessage"]?.ToString() ?? string.Empty));
             if (successMessage && successMessage !== '') {
                 Swal.fire({
                     title: 'Thành công!',
@@ -229,7 +232,7 @@
                 });
             }
 
-            var errorMessage = '@Html.Raw(Model?.ErrorMessage)';
+            var errorMessage = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model?.ErrorMessage ?? string.Empty));
             if (errorMessage && errorMessage !== '') {
                 Swal.fire({
                     title: 'Lỗi đăng nhập!',

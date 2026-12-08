@@ -25,6 +25,7 @@
         }
 
         <form method="post" action="@Url.Action("VerifyOTP", "Home")" id="otpForm">
+            @Html.AntiForgeryToken()
             <div class="otp-input-wrapper mb-4">
                 <input type="text" maxlength="1" class="otp-field" pattern="\d*" inputmode="numeric">
                 <input type="text" maxlength="1" class="otp-field" pattern="\d*" inputmode="numeric">

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FruitShop.Attributes;
 
 namespace FruitShop.ViewModels;
 
@@ -6,6 +7,7 @@ public class LoginViewModel
 {
     [Required(ErrorMessage = "Tên đăng nhập không được để trống")]
     [StringLength(150, ErrorMessage = "Tên đăng nhập tối đa 150 ký tự")]
+    [NoXss]
     [Display(Name = "Tên đăng nhập")]
     public string Email { get; set; }
 
@@ -23,5 +25,6 @@ public class LoginViewModel
 
     public string? ErrorMessage { get; set; }
 
+    [NoXss]
     public string? ReturnUrl { get; set; }
 }

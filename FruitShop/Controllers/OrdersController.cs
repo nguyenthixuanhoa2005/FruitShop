@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using FruitShop.Middleware;
 using FruitShop.Models;
+using FruitShop.Services;
 
 namespace FruitShop.Controllers
 {
@@ -172,7 +174,11 @@ namespace FruitShop.Controllers
                 }
 
                 int userId = int.Parse(userIdStr);
-                var normalizedComment = (request.Comment ?? string.Empty).Trim();
+                var commentSanitize = XssSanitizerService.SanitizeRichText(request.Comment);
+                var normalizedComment = commentSanitize.SanitizedValue.Trim();
+                string? xssWarning = commentSanitize.WasMalicious
+                    ? XssSanitizerService.BuildWarningMessage(commentSanitize.DetectedThreats)
+                    : (XssProtectionMiddleware.TryGetXssWarning(HttpContext, out var middlewareWarning) ? middlewareWarning : null);
 
                 if (request.Rating < 1 || request.Rating > 5)
                 {
@@ -216,7 +222,7 @@ namespace FruitShop.Controllers
                 _context.Reviews.Add(review);
                 await _context.SaveChangesAsync();
 
-                return Json(new { success = true });
+                return Json(new { success = true, xssWarning });
             }
             catch (Exception ex)
             {

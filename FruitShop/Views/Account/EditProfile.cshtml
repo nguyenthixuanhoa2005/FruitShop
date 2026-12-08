@@ -39,10 +39,13 @@
                 <h4 class="fw-bold mb-4">Chỉnh sửa hồ sơ</h4>
                 
                 <form asp-action="EditProfile" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
                     <div class="row g-3">
                         <div class="col-md-12">
                             <label class="form-label fw-bold small text-muted">Họ và Tên</label>
                             <input asp-for="FullName" class="form-control rounded-3" placeholder="Nhập họ và tên">
+                            <span asp-validation-for="FullName" class="text-danger small"></span>
                         </div>
                         <div class="col-md-12">
                             <label class="form-label fw-bold small text-muted">Email (Không thể thay đổi)</label>
@@ -51,6 +54,7 @@
                         <div class="col-md-12">
                             <label class="form-label fw-bold small text-muted">Số điện thoại</label>
                             <input asp-for="Phone" class="form-control rounded-3" placeholder="Nhập số điện thoại">
+                            <span asp-validation-for="Phone" class="text-danger small"></span>
                         </div>
                     </div>
 

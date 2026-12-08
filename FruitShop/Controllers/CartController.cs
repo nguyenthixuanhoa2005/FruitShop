@@ -1,7 +1,11 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+using FruitShop.Attributes;
+using FruitShop.Middleware;
+using FruitShop.Models;
+using FruitShop.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
-using FruitShop.Models;
 
 namespace FruitShop.Controllers
 {
@@ -402,6 +406,18 @@ namespace FruitShop.Controllers
                          return Json(new { success = false, message = "Vui lòng đăng nhập" });
                     }
 
+                    if (request == null || !ModelState.IsValid)
+                    {
+                         var errMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Thông tin giao hàng không hợp lệ.";
+                         return Json(new { success = false, message = errMsg });
+                    }
+
+                    var noteSanitize = XssSanitizerService.SanitizeRichText(request.Note);
+                    request.Note = string.IsNullOrWhiteSpace(noteSanitize.SanitizedValue) ? null : noteSanitize.SanitizedValue;
+                    string? xssWarning = noteSanitize.WasMalicious
+                         ? XssSanitizerService.BuildWarningMessage(noteSanitize.DetectedThreats)
+                         : (XssProtectionMiddleware.TryGetXssWarning(HttpContext, out var middlewareWarning) ? middlewareWarning : null);
+
                     int userId = int.Parse(userIdStr);
                     var user = await _context.Users.FindAsync(userId);
 
@@ -575,7 +591,12 @@ namespace FruitShop.Controllers
                          ? $"/Cart/PaymentSuccess?orderId={order.Id}"
                          : $"/Cart/PaymentInfo?orderId={order.Id}";
 
-                    return Json(new { success = true, orderId = order.Id, totalAmount = order.TotalAmount, redirectUrl = redirectUrl });
+                    if (!string.IsNullOrEmpty(xssWarning))
+                    {
+                         TempData["XssWarning"] = xssWarning;
+                    }
+
+                    return Json(new { success = true, orderId = order.Id, totalAmount = order.TotalAmount, redirectUrl = redirectUrl, xssWarning });
                }
                catch (Exception ex)
                {
@@ -883,13 +904,34 @@ namespace FruitShop.Controllers
 
      public class OrderCheckoutRequest
      {
+          [Required(ErrorMessage = "Tên người nhận không được để trống")]
+          [StringLength(100, ErrorMessage = "Tên người nhận tối đa 100 ký tự")]
+          [NoXss]
           public string ReceiverName { get; set; }
+
+          [Required(ErrorMessage = "Số điện thoại không được để trống")]
+          [StringLength(20)]
+          [RegularExpression(@"^(\+84|0)[0-9]{8,10}$", ErrorMessage = "Số điện thoại không hợp lệ")]
+          [NoXss]
           public string ReceiverPhone { get; set; }
+
+          [Required(ErrorMessage = "Địa chỉ giao hàng không được để trống")]
+          [StringLength(300, ErrorMessage = "Địa chỉ giao hàng tối đa 300 ký tự")]
+          [NoXss]
           public string ReceiverAddress { get; set; }
-          public string Note { get; set; }
+
+          [StringLength(500, ErrorMessage = "Ghi chú tối đa 500 ký tự")]
+          public string? Note { get; set; }
+
+          [StringLength(50)]
+          [NoXss]
           public string PaymentMethod { get; set; }
+
           public List<int> SelectedProducts { get; set; } = new List<int>();
-          public string CouponCode { get; set; }
+
+          [StringLength(50)]
+          [NoXss]
+          public string? CouponCode { get; set; }
      }
 
      public class CouponValidateRequest

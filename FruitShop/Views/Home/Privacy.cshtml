@@ -106,8 +106,8 @@
                                 </select>
                             </div>
                             <div class="col-12">
-                                <label class="form-label small fw-bold">Nội dung tin nhắn</label>
-                                <textarea class="form-control bg-light border-0 py-3 rounded-3" rows="5" placeholder="Bạn muốn nói gì với chúng tôi?"></textarea>
+                                <label class="form-label small fw-bold">Nội dung tin nhắn <span class="text-muted fw-normal">(Tự động lọc mã độc XSS)</span></label>
+                                <textarea id="contactMessage" data-xss-editor="true" class="form-control bg-light border-0 py-3 rounded-3" rows="5" placeholder="Bạn muốn nói gì với chúng tôi?"></textarea>
                             </div>
                             <div class="col-12 mt-4">
                                 <button type="submit" class="btn btn-success w-100 py-3 rounded-3 fw-bold shadow-lg transition-scale">

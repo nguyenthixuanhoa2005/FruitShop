@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using FruitShop.Middleware;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FruitShop.Models;
@@ -52,6 +54,7 @@ namespace FruitShop.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditProfile(User model)
         {
             var userId = GetUserId();
@@ -60,8 +63,32 @@ namespace FruitShop.Controllers
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
             if (user == null) return RedirectToAction("Login", "Home");
 
-            user.FullName = model.FullName;
-            user.Phone = _sensitiveData.Protect(model.Phone);
+            if (XssProtectionMiddleware.TryGetXssWarning(HttpContext, out var xssWarning))
+            {
+                TempData["XssWarning"] = xssWarning;
+            }
+
+            var fullName = (model.FullName ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(fullName) || fullName.Length < 2 || fullName.Length > 100 ||
+                !Regex.IsMatch(fullName, @"^[\p{L}\p{M}\p{N}\s.'-]+$"))
+            {
+                ModelState.AddModelError(nameof(FruitShop.Models.User.FullName), "Họ và tên phải từ 2 đến 100 ký tự và không chứa ký tự HTML hoặc ký tự đặc biệt.");
+            }
+
+            var phone = (model.Phone ?? string.Empty).Trim();
+            if (!string.IsNullOrEmpty(phone) && !Regex.IsMatch(phone, @"^(\+84|0)[0-9]{8,10}$"))
+            {
+                ModelState.AddModelError(nameof(FruitShop.Models.User.Phone), "Số điện thoại phải bắt đầu bằng 0 hoặc +84 và gồm 9-11 chữ số.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                model.Email = user.Email;
+                return View(model);
+            }
+
+            user.FullName = fullName;
+            user.Phone = string.IsNullOrEmpty(phone) ? null : _sensitiveData.Protect(phone);
             // Cập nhật các trường khác nếu cần
 
             _context.Update(user);
@@ -83,6 +110,7 @@ namespace FruitShop.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ChangePassword(string currentPassword, string newPassword, string confirmPassword)
         {
             var userId = GetUserId();

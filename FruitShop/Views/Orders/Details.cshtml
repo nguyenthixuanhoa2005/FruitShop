@@ -310,8 +310,8 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Nhận xét của bạn</label>
-                        <textarea class="form-control rounded-3" id="reviewComment" name="Comment" rows="4" maxlength="500" placeholder="Chia sẻ cảm nhận của bạn về sản phẩm này..."></textarea>
+                        <label class="form-label fw-bold">Nhận xét của bạn <small class="text-muted fw-normal">(Tự động lọc mã độc XSS)</small></label>
+                        <textarea class="form-control rounded-3" id="reviewComment" name="Comment" data-xss-editor="true" rows="4" maxlength="500" placeholder="Chia sẻ cảm nhận của bạn về sản phẩm này..."></textarea>
                         <small class="text-muted d-block text-end mt-1"><span id="commentCount">0</span>/500</small>
                     </div>
                 </div>
@@ -407,6 +407,17 @@
         // Gửi đánh giá qua AJAX
         document.getElementById('reviewForm').addEventListener('submit', function(e) {
             e.preventDefault();
+            const commentEl = document.getElementById('reviewComment');
+            if (commentEl && window.FruitShopXss) {
+                const scan = window.FruitShopXss.sanitizeEditorText(commentEl.value || '');
+                if (scan.wasMalicious) {
+                    commentEl.value = scan.sanitized;
+                    if (commentCount) commentCount.textContent = String(commentEl.value.length);
+                    window.FruitShopXss.notifyXssWarning(
+                        `Phát hiện mã độc (${scan.threats.join(', ')}) trong nhận xét. Hệ thống đã lọc bỏ trước khi gửi.`
+                    );
+                }
+            }
             const formData = new FormData(this);
             const data = Object.fromEntries(formData.entries());
 
@@ -421,11 +432,11 @@
             .then(result => {
                 if (result.success) {
                     Swal.fire({
-                        icon: 'success',
-                        title: 'Thành công!',
-                        text: 'Cảm ơn bạn đã đánh giá sản phẩm.',
-                        showConfirmButton: false,
-                        timer: 2000
+                        icon: result.xssWarning ? 'warning' : 'success',
+                        title: result.xssWarning ? 'Đã gửi (đã lọc mã độc)' : 'Thành công!',
+                        text: result.xssWarning || 'Cảm ơn bạn đã đánh giá sản phẩm.',
+                        showConfirmButton: !!result.xssWarning,
+                        timer: result.xssWarning ? undefined : 2000
                     }).then(() => location.reload());
                 } else {
                     Swal.fire('Lỗi', result.message || 'Không thể gửi đánh giá', 'error');

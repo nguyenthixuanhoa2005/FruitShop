@@ -291,6 +291,15 @@
     </header>
 
     <main role="main">
+        @if (TempData["XssWarning"] != null)
+        {
+            <div class="container mt-3">
+                <div class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert">
+                    <i class="fas fa-shield-alt me-2"></i>@TempData["XssWarning"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            </div>
+        }
         @RenderBody()
     </main>
 
@@ -341,7 +350,7 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/xss-protection.js" asp-append-version="true"></script>
     <script src="~/js/chatbot.js" asp-append-version="true"></script>
     <script>
         function logout() {
@@ -494,10 +503,11 @@
             .then(data => {
                 if (data.success) {
                     if (window.Swal) {
+                        const safeProductName = window.FruitShopXss ? window.FruitShopXss.escapeHtml(item.productName) : item.productName;
                         Swal.fire({
                             icon: 'success',
                             title: 'Đã thêm vào giỏ hàng!',
-                            html: `<strong>${item.productName}</strong> đã có trong giỏ hàng của bạn.`,
+                            html: `<strong>${safeProductName}</strong> đã có trong giỏ hàng của bạn.`,
                             toast: true,
                             position: 'top-end',
                             showConfirmButton: false,

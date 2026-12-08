@@ -18,6 +18,14 @@
                     </div>
                 </div>
 
+                @if (TempData["XssWarning"] != null)
+                {
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                        <i class="fas fa-shield-alt me-2"></i>@TempData["XssWarning"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                }
+
                 @if (TempData["SuccessMessage"] != null)
                 {
                     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -50,8 +58,8 @@
                             <span asp-validation-for="Title" class="text-danger small"></span>
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-bold small text-muted">Mô tả chi tiết</label>
-                            <textarea asp-for="Description" rows="5" class="form-control rounded-3" placeholder="Mô tả thời điểm phát hiện, dấu hiệu bất thường, đường dẫn hoặc tài khoản liên quan..." required></textarea>
+                            <label class="form-label fw-bold small text-muted">Mô tả chi tiết <span class="fw-normal">(Tự động lọc mã độc XSS)</span></label>
+                            <textarea asp-for="Description" rows="5" data-xss-editor="true" class="form-control rounded-3" placeholder="Mô tả thời điểm phát hiện, dấu hiệu bất thường, đường dẫn hoặc tài khoản liên quan..." required></textarea>
                             <span asp-validation-for="Description" class="text-danger small"></span>
                         </div>
                     </div>

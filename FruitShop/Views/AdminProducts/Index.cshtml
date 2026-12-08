@@ -351,7 +351,7 @@
                 </button>
             </div>
 
-            <div class="space-y-1.5 col-span-2"><label class="text-sm font-semibold theme-contrast">Mô tả sản phẩm</label><textarea id="productDescription" name="Description" class="dark-input w-full p-2.5 rounded-lg border border-gray-600 h-24 scrollbar-thin"></textarea></div>
+            <div class="space-y-1.5 col-span-2"><label class="text-sm font-semibold theme-contrast">Mô tả sản phẩm <span class="text-xs text-gray-400 font-normal">(Tự động lọc mã độc XSS)</span></label><textarea id="productDescription" name="Description" data-xss-editor="true" class="dark-input w-full p-2.5 rounded-lg border border-gray-600 h-24 scrollbar-thin"></textarea></div>
             
             <div class="col-span-2 flex gap-4 mt-4">
                 <button type="button" class="close-modal flex-1 py-3.5 bg-gray-700/50 hover:bg-gray-600/50 border border-gray-600/50 text-gray-300 rounded-xl font-bold transition-all">Hủy bỏ</button>
@@ -1104,6 +1104,15 @@
             // --- FORM SUBMIT ---
             document.getElementById('productForm').onsubmit = function (e) {
                 e.preventDefault();
+                const descEl = document.getElementById('productDescription');
+                if (descEl && window.FruitShopXss) {
+                    const scan = window.FruitShopXss.sanitizeEditorText(descEl.value || '');
+                    if (scan.wasMalicious) {
+                        descEl.value = scan.sanitized;
+                        showToast(`Cảnh báo: Phát hiện và đã loại bỏ mã độc (${scan.threats.join(', ')}) trong mô tả sản phẩm.`, 'error');
+                    }
+                }
+
                 const btn = this.querySelector('button[type="submit"]');
                 const originalText = btn.innerHTML;
                 btn.disabled = true;
@@ -1124,6 +1133,9 @@
                         btn.disabled = false;
                         btn.innerHTML = originalText;
                         if (res.success) {
+                            if (res.xssWarning) {
+                                showToast(res.xssWarning, 'error');
+                            }
                             showToast(isEditMode ? "Cập nhật thành công!" : "Thêm mới thành công!");
                             document.getElementById('productModal').classList.add('hidden');
                             performSearch(urlParams.get('page') || 1);

@@ -18,6 +18,8 @@ using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 
 using FruitShop.Filters;
+using FruitShop.Middleware;
+using FruitShop.Services;
 
 namespace FruitShop.Controllers
 {
@@ -370,6 +372,12 @@ namespace FruitShop.Controllers
                 return BadRequest(new { success = false, message = errorMsg });
             }
 
+            var descSanitize = XssSanitizerService.SanitizeRichText(newProduct.Description);
+            newProduct.Description = string.IsNullOrWhiteSpace(descSanitize.SanitizedValue) ? null : descSanitize.SanitizedValue;
+            string? xssWarning = descSanitize.WasMalicious
+                ? XssSanitizerService.BuildWarningMessage(descSanitize.DetectedThreats)
+                : (XssProtectionMiddleware.TryGetXssWarning(HttpContext, out var middlewareWarning) ? middlewareWarning : null);
+
             try
             {
                 newProduct.CreatedAt = DateTime.UtcNow;
@@ -398,7 +406,7 @@ namespace FruitShop.Controllers
 
                 await _searchService.IndexDocumentsAsync(INDEX_NAME, new[] { new { name = newProduct.Name, id = newProduct.Id, sku = newProduct.Sku, description = newProduct.Description } });
 
-                return Json(new { success = true, id = newProduct.Id });
+                return Json(new { success = true, id = newProduct.Id, xssWarning });
             }
             catch (Exception ex)
             {
@@ -415,6 +423,12 @@ namespace FruitShop.Controllers
                 var errorMsg = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage ?? "Dữ liệu sản phẩm không hợp lệ.";
                 return BadRequest(new { success = false, message = errorMsg });
             }
+
+            var descSanitize = XssSanitizerService.SanitizeRichText(productToUpdate.Description);
+            productToUpdate.Description = string.IsNullOrWhiteSpace(descSanitize.SanitizedValue) ? null : descSanitize.SanitizedValue;
+            string? xssWarning = descSanitize.WasMalicious
+                ? XssSanitizerService.BuildWarningMessage(descSanitize.DetectedThreats)
+                : (XssProtectionMiddleware.TryGetXssWarning(HttpContext, out var middlewareWarning) ? middlewareWarning : null);
 
             try
             {
@@ -492,7 +506,7 @@ namespace FruitShop.Controllers
 
                 await _searchService.IndexDocumentsAsync(INDEX_NAME, new[] { new { id = existingProduct.Id, sku = existingProduct.Sku, name = existingProduct.Name, description = existingProduct.Description } });
 
-                return Json(new { success = true, id = existingProduct.Id });
+                return Json(new { success = true, id = existingProduct.Id, xssWarning });
             }
             catch (Exception ex)
             {

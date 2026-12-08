@@ -29,8 +29,8 @@
                          </div>
 
                          <div class="mb-4">
-                              <label class="form-label fw-bold">Ghi chú đơn hàng</label>
-                              <textarea class="form-control rounded-3" id="note" name="note" rows="3" placeholder="Ghi chú khi giao hàng (tùy chọn)"></textarea>
+                              <label class="form-label fw-bold">Ghi chú đơn hàng <small class="text-muted fw-normal">(Tự động lọc mã độc XSS)</small></label>
+                              <textarea class="form-control rounded-3" id="note" name="note" data-xss-editor="true" rows="3" maxlength="500" placeholder="Ghi chú khi giao hàng (tùy chọn)"></textarea>
                          </div>
 
                          <div class="mb-4">
@@ -288,7 +288,17 @@
           const receiverName = document.getElementById('receiverName').value;
           const receiverPhone = document.getElementById('receiverPhone').value;
           const receiverAddress = document.getElementById('receiverAddress').value;
-          const note = document.getElementById('note').value;
+          let note = document.getElementById('note').value;
+          if (window.FruitShopXss) {
+               const scan = window.FruitShopXss.sanitizeEditorText(note || '');
+               if (scan.wasMalicious) {
+                    note = scan.sanitized;
+                    document.getElementById('note').value = note;
+                    window.FruitShopXss.notifyXssWarning(
+                         `Phát hiện mã độc (${scan.threats.join(', ')}) trong ghi chú đơn hàng. Hệ thống đã lọc bỏ.`
+                    );
+               }
+          }
           const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked').value;
           const couponCode = appliedCoupon ? appliedCoupon.code : null;
 

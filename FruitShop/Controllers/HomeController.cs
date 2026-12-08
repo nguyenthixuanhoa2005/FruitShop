@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Net.Mail;
+using FruitShop.Middleware;
 using FruitShop.Models;
 using FruitShop.Services;
 using FruitShop.ViewModels;
@@ -17,6 +19,7 @@ namespace FruitShop.Controllers
         private readonly IpBanService _ipBanService;
         private readonly TotpService _totpService;
         private readonly SensitiveDataService _sensitiveData;
+        private readonly AuthTokenService _authTokenService;
         private readonly ILogger<HomeController> _logger;
 
         public HomeController(
@@ -26,6 +29,7 @@ namespace FruitShop.Controllers
             IpBanService ipBanService,
             TotpService totpService,
             SensitiveDataService sensitiveData,
+            AuthTokenService authTokenService,
             ILogger<HomeController> logger)
         {
             _context = context;
@@ -34,6 +38,7 @@ namespace FruitShop.Controllers
             _ipBanService = ipBanService;
             _totpService = totpService;
             _sensitiveData = sensitiveData;
+            _authTokenService = authTokenService;
             _logger = logger;
         }
 
@@ -115,8 +120,15 @@ namespace FruitShop.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
+            if (XssProtectionMiddleware.TryGetXssWarning(HttpContext, out var xssWarning))
+            {
+                model.ErrorMessage = xssWarning;
+                return View(model);
+            }
+
             if (!model.AcceptPolicy)
             {
                 model.ErrorMessage = "Vui lòng đọc và đồng ý với chính sách bảo mật của website để đăng nhập.";
@@ -224,6 +236,7 @@ namespace FruitShop.Controllers
             if (user.TwoFactorEnabled)
             {
                 HttpContext.Session.SetInt32("Pending2FAUserId", user.Id);
+                HttpContext.Session.SetString("Pending2FARememberMe", model.RememberMe ? "1" : "0");
                 if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
                 {
                     HttpContext.Session.SetString("Pending2FAReturnUrl", model.ReturnUrl);
@@ -231,7 +244,7 @@ namespace FruitShop.Controllers
                 return RedirectToAction("VerifyTwoFactor");
             }
 
-            return await CompleteLoginAsync(user, model.ReturnUrl);
+            return await CompleteLoginAsync(user, model.ReturnUrl, model.RememberMe);
         }
 
         [HttpGet]
@@ -268,19 +281,28 @@ namespace FruitShop.Controllers
             }
 
             var returnUrl = HttpContext.Session.GetString("Pending2FAReturnUrl");
+            var rememberMe = HttpContext.Session.GetString("Pending2FARememberMe") == "1";
             HttpContext.Session.Remove("Pending2FAUserId");
             HttpContext.Session.Remove("Pending2FAReturnUrl");
+            HttpContext.Session.Remove("Pending2FARememberMe");
 
-            return await CompleteLoginAsync(user, returnUrl);
+            return await CompleteLoginAsync(user, returnUrl, rememberMe);
         }
 
-        private async Task<IActionResult> CompleteLoginAsync(User user, string? returnUrl)
+        private async Task<IActionResult> CompleteLoginAsync(User user, string? returnUrl, bool rememberMe = false)
         {
+            // Xóa các khóa tạm trước đăng nhập và cấp nonce + auth token cookie mới (chống Session Fixation)
+            HttpContext.Session.Remove("Pending2FAUserId");
+            HttpContext.Session.Remove("Pending2FAReturnUrl");
+            HttpContext.Session.Remove("Pending2FARememberMe");
+            HttpContext.Session.Remove("ResetEmail");
+
             // Lưu thông tin người dùng vào Session
             HttpContext.Session.SetString("UserId", user.Id.ToString());
             HttpContext.Session.SetString("UserEmail", user.Email ?? "");
             HttpContext.Session.SetString("UserName", user.FullName ?? "");
             HttpContext.Session.SetString("UserRole", user.RoleId?.ToString() ?? "2");
+            _authTokenService.IssueSessionAuthCookie(HttpContext, user.Id, rememberMe);
 
             // Load giỏ hàng từ database vào Session
             var cartItems = await _context.CartItems
@@ -336,6 +358,12 @@ namespace FruitShop.Controllers
             if (model == null)
             {
                 return View(new RegisterViewModel { ErrorMessage = "Dữ liệu không hợp lệ. Vui lòng thử lại." });
+            }
+
+            if (XssProtectionMiddleware.TryGetXssWarning(HttpContext, out var xssWarning))
+            {
+                model.ErrorMessage = xssWarning;
+                return View(model);
             }
 
             if (!model.AcceptPolicy)
@@ -406,6 +434,7 @@ namespace FruitShop.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ForgotPassword(string Email)
         {
             ViewBag.Email = Email;
@@ -423,8 +452,8 @@ namespace FruitShop.Controllers
                 return View();
             }
 
-            // Sinh mã OTP 6 số
-            string otp = new Random().Next(100000, 999999).ToString();
+            // Sinh mã OTP 6 số an toàn bằng bộ sinh số ngẫu nhiên mật mã học
+            string otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
             
             user.ResetToken = otp;
             user.ResetTokenExpiry = DateTime.Now.AddMinutes(5);
@@ -484,6 +513,7 @@ namespace FruitShop.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> VerifyOTP(string OTP)
         {
             var email = HttpContext.Session.GetString("ResetEmail");
@@ -514,6 +544,7 @@ namespace FruitShop.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(string NewPassword, string ConfirmPassword)
         {
             var email = HttpContext.Session.GetString("ResetEmail");
@@ -567,7 +598,7 @@ namespace FruitShop.Controllers
 
         public IActionResult Logout()
         {
-            HttpContext.Session.Clear();
+            _authTokenService.ClearAuthCookies(HttpContext);
             return RedirectToAction("Index", "Products");
         }
 
@@ -625,8 +656,30 @@ namespace FruitShop.Controllers
                 model.Severity = "Thấp";
             }
 
+            var descSanitize = XssSanitizerService.SanitizeRichText(model.Description);
+            model.Description = descSanitize.SanitizedValue;
+
+            string? xssWarning = null;
+            if (descSanitize.WasMalicious)
+            {
+                xssWarning = XssSanitizerService.BuildWarningMessage(descSanitize.DetectedThreats);
+            }
+            else if (XssProtectionMiddleware.TryGetXssWarning(HttpContext, out var middlewareWarning))
+            {
+                xssWarning = middlewareWarning;
+            }
+
+            if (string.IsNullOrWhiteSpace(model.Description))
+            {
+                ModelState.AddModelError(nameof(model.Description), "Nội dung mô tả không hợp lệ hoặc đã bị lọc do chứa mã độc.");
+            }
+
             if (!ModelState.IsValid)
             {
+                if (!string.IsNullOrEmpty(xssWarning))
+                {
+                    TempData["XssWarning"] = xssWarning;
+                }
                 ViewBag.MyIncidents = await LoadMyIncidentsAsync(model.ReportedBy);
                 return View(model);
             }
@@ -644,6 +697,10 @@ namespace FruitShop.Controllers
             _logger.LogWarning("Nhận báo cáo sự cố bảo mật mới: id={Id}, severity={Severity}, by={By}, title={Title}",
                 model.Id, model.Severity, model.ReportedBy, model.Title);
 
+            if (!string.IsNullOrEmpty(xssWarning))
+            {
+                TempData["XssWarning"] = xssWarning;
+            }
             TempData["SuccessMessage"] = "Đã gửi báo cáo sự cố bảo mật thành công. Đầu mối ATTT sẽ tiếp nhận và phản hồi hướng dẫn xử lý ngay bên dưới.";
             return RedirectToAction("ReportIncident");
         }

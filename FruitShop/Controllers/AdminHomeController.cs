@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using FruitShop.Models;
-using Microsoft.AspNetCore.Mvc;
-
 using FruitShop.Filters;
+using FruitShop.Models;
+using FruitShop.Services;
+using Microsoft.AspNetCore.Mvc;
 
 namespace FruitShop.Controllers
 {
@@ -10,10 +10,12 @@ namespace FruitShop.Controllers
     public class AdminHomeController : Controller
     {
         private readonly ILogger<AdminHomeController> _logger;
+        private readonly AuthTokenService _authTokenService;
 
-        public AdminHomeController(ILogger<AdminHomeController> logger)
+        public AdminHomeController(ILogger<AdminHomeController> logger, AuthTokenService authTokenService)
         {
             _logger = logger;
+            _authTokenService = authTokenService;
         }
 
         public IActionResult Index()
@@ -28,7 +30,7 @@ namespace FruitShop.Controllers
 
         public IActionResult Logout()
         {
-            HttpContext.Session.Clear();
+            _authTokenService.ClearAuthCookies(HttpContext);
             return RedirectToAction("Index", "Home");
         }
 

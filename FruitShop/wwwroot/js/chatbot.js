@@ -48,13 +48,24 @@
         window.classList.remove('active');
     });
 
+    function escapeHtmlSafe(str) {
+        if (window.FruitShopXss && typeof window.FruitShopXss.escapeHtml === 'function') {
+            return window.FruitShopXss.escapeHtml(str);
+        }
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function addMessage(text, isAi = false, products = []) {
         const msgDiv = document.createElement('div');
         msgDiv.className = `chatbot-msg ${isAi ? 'ai' : 'user'}`;
         
-        // Sử dụng innerHTML để hỗ trợ xuống dòng và các format cơ bản từ AI
-        // Lưu ý: Trong thực tế nên dùng thư viện như DOMPurify để sanite HTML nếu dữ liệu từ nguồn không tin cậy
-        msgDiv.innerHTML = text.replace(/\n/g, '<br>');
+        // Escape toàn bộ HTML trước khi chuyển \n -> <br> để chống XSS
+        msgDiv.innerHTML = escapeHtmlSafe(text).replace(/\n/g, '<br>');
         
         messagesContainer.appendChild(msgDiv);
 
@@ -70,15 +81,17 @@
                 
                 // Format giá
                 const priceFormatted = new Intl.NumberFormat('vi-VN').format(p.final_price) + 'đ';
+                const safeId = Number.parseInt(p.id, 10) || 0;
+                const safeName = escapeHtmlSafe(p.name || 'Sản phẩm');
                 
                 // Tạo link
-                const detailUrl = `/Products/Details/${p.id}`;
-                const buyUrl = `/Cart/AddToCart/${p.id}`;
+                const detailUrl = `/Products/Details/${safeId}`;
+                const buyUrl = `/Cart/AddToCart/${safeId}`;
                 card.dataset.detailUrl = detailUrl;
 
                 card.innerHTML = `
                     <div class="chatbot-product-info">
-                        <div class="chatbot-product-name" title="${p.name}">${p.name}</div>
+                        <div class="chatbot-product-name" title="${safeName}">${safeName}</div>
                         <div class="chatbot-price-wrap">
                             <div class="chatbot-product-price">${priceFormatted}</div>
                         </div>
@@ -112,8 +125,22 @@
     }
 
     async function sendMessage() {
-        const text = input.value.trim();
+        let text = input.value.trim();
         if (!text) return;
+
+        if (window.FruitShopXss) {
+            const scan = window.FruitShopXss.sanitizeEditorText(text);
+            if (scan.wasMalicious) {
+                window.FruitShopXss.notifyXssWarning(
+                    `Phát hiện mã độc (${scan.threats.join(', ')}) trong tin nhắn. Hệ thống đã lọc bỏ trước khi gửi.`
+                );
+                text = scan.sanitized.trim();
+                if (!text) {
+                    input.value = '';
+                    return;
+                }
+            }
+        }
 
         addMessage(text, false);
         input.value = '';
