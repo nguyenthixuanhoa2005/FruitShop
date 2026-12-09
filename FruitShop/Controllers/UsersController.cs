@@ -15,19 +15,25 @@ using FruitShop.Filters;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.UsersManage)]
     public class UsersController : Controller
     {
         private readonly FruitShopContext _context;
         private readonly ISearchService _searchService;
         private readonly SensitiveDataService _sensitiveData;
+        private readonly ActivityAuditService _auditService;
         private const string INDEX_NAME = "users";
 
-        public UsersController(FruitShopContext context, ISearchService searchService, SensitiveDataService sensitiveData)
+        public UsersController(
+            FruitShopContext context,
+            ISearchService searchService,
+            SensitiveDataService sensitiveData,
+            ActivityAuditService auditService)
         {
             _context = context;
             _searchService = searchService;
             _sensitiveData = sensitiveData;
+            _auditService = auditService;
         }
 
         public async Task<IActionResult> Index(
@@ -161,6 +167,20 @@ namespace FruitShop.Controllers
                     if (existing == null || existing.DeletedAt != null) 
                         return Json(new { success = false, message = "Người dùng không tồn tại" });
 
+                    var oldRoleId = existing.RoleId;
+                    var currentUserIdStr = HttpContext.Session.GetString("UserId");
+                    int.TryParse(currentUserIdStr, out var currentUserId);
+                    var currentRoleStr = HttpContext.Session.GetString("UserRole");
+                    byte.TryParse(currentRoleStr, out var currentRoleId);
+
+                    if (oldRoleId != user.RoleId)
+                    {
+                        if (existing.Id == currentUserId)
+                            return Json(new { success = false, message = "Không thể tự thay đổi vai trò của chính mình." });
+                        if (user.RoleId == 1 && currentRoleId != 1)
+                            return Json(new { success = false, message = "Chỉ SuperAdmin mới được phép cấp vai trò Admin." });
+                    }
+
                     existing.FullName = user.FullName;
                     existing.Email = user.Email;
                     existing.Phone = _sensitiveData.Protect(user.Phone);
@@ -171,6 +191,25 @@ namespace FruitShop.Controllers
 
                     _context.Update(existing);
                     await _context.SaveChangesAsync();
+
+                    if (oldRoleId != existing.RoleId)
+                    {
+                        HttpContext.Items["AuditLogged"] = true;
+                        await _auditService.LogAsync(
+                            currentUserId > 0 ? currentUserId : null,
+                            HttpContext.Session.GetString("UserEmail") ?? "Admin",
+                            currentRoleId > 0 ? currentRoleId : (byte?)1,
+                            RbacAuthorizationService.GetRoleDisplayName(currentRoleId),
+                            "ROLE_CHANGED",
+                            "Users",
+                            $"User#{existing.Id}",
+                            "POST",
+                            200,
+                            HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                            Request.Headers["User-Agent"].ToString(),
+                            $"Thay đổi vai trò của {existing.Email} từ Role#{oldRoleId} sang Role#{existing.RoleId}.",
+                            HttpContext.Session.GetString("SessionIp"));
+                    }
 
                     // Meilisearch Indexing
                     await _searchService.IndexDocumentsAsync(INDEX_NAME, new[] { new { id = existing.Id, fullName = existing.FullName, email = existing.Email } });

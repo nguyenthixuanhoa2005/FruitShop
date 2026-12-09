@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.SecurityView)]
     public class SecurityIncidentsController : Controller
     {
         private readonly FruitShopContext _context;

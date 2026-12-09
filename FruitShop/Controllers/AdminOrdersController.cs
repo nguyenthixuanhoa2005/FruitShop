@@ -17,7 +17,7 @@ using FruitShop.Services;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.OrdersManage)]
     public class AdminOrdersController : Controller
     {
         private readonly FruitShopContext _context;

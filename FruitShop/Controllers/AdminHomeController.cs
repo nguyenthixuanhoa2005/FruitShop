@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.DashboardView)]
     public class AdminHomeController : Controller
     {
         private readonly ILogger<AdminHomeController> _logger;

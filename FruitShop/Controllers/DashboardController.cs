@@ -11,7 +11,7 @@ using FruitShop.Filters;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.DashboardView)]
     public class DashboardController : Controller
     {
         private readonly FruitShopContext _context;

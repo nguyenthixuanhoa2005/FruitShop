@@ -1,0 +1,326 @@
+@model IEnumerable<FruitShop.Models.User>
+@using FruitShop.Services
+@{
+    ViewData["Title"] = "Giám sát Đăng nhập Bất thường & Ban IP";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var activeBans = ViewBag.ActiveBans as IReadOnlyList<IpBanRecord> ?? Array.Empty<IpBanRecord>();
+    var loginEvents = ViewBag.LoginEvents as IReadOnlyList<LoginSecurityEvent> ?? Array.Empty<LoginSecurityEvent>();
+    string currentIp = ViewBag.CurrentIp?.ToString() ?? "unknown";
+    string? cfIp = ViewBag.CfConnectingIp as string;
+    string? xff = ViewBag.XForwardedFor as string;
+    int permanentCount = activeBans.Count(b => b.IsPermanent);
+    int tempCount = activeBans.Count - permanentCount;
+}
+
+<style>
+    .lsec-card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        color: var(--text-main);
+    }
+    .lsec-table {
+        color: var(--text-main) !important;
+        --bs-table-bg: transparent;
+        --bs-table-border-color: var(--border-color);
+    }
+    .lsec-muted {
+        color: var(--text-muted) !important;
+    }
+</style>
+
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold mb-1">
+                <i class="bi bi-person-lock text-danger me-2"></i>Giám sát Đăng nhập Bất thường, Tài khoản bị Khóa &amp; Ban IP
+            </h3>
+            <p class="lsec-muted small mb-0">
+                Theo dõi các lần đăng nhập sai/bất thường, quản lý tài khoản bị khóa và chặn IP tạm thời hoặc vĩnh viễn (lưu bền vững qua mỗi lần khởi động lại).
+            </p>
+        </div>
+        <div class="text-end">
+            <span class="badge bg-light text-dark border px-3 py-2">IP hiện tại của bạn: <code>@currentIp</code></span>
+            @if (!string.IsNullOrWhiteSpace(cfIp) || !string.IsNullOrWhiteSpace(xff))
+            {
+                <div class="small lsec-muted mt-1">
+                    @(string.IsNullOrWhiteSpace(cfIp) ? "" : $"CF-Connecting-IP: {cfIp}")
+                    @(!string.IsNullOrWhiteSpace(cfIp) && !string.IsNullOrWhiteSpace(xff) ? " | " : "")
+                    @(string.IsNullOrWhiteSpace(xff) ? "" : $"X-Forwarded-For: {xff}")
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="lsec-card rounded-4 p-3 shadow-sm h-100">
+                <div class="small lsec-muted text-uppercase fw-semibold mb-1">Đăng nhập bất thường đã ghi nhận</div>
+                <div class="fw-bold fs-4 text-warning">@loginEvents.Count sự kiện</div>
+                <div class="small lsec-muted">Sai mật khẩu, email lạ, sai 2FA, thử truy cập khi bị khóa</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="lsec-card rounded-4 p-3 shadow-sm h-100">
+                <div class="small lsec-muted text-uppercase fw-semibold mb-1">Tài khoản đang bị khóa / ban</div>
+                <div class="fw-bold fs-4 text-danger">@Model.Count() tài khoản</div>
+                <div class="small lsec-muted">Tạm khóa 15 phút (sai ≥5 lần) hoặc khóa vĩnh viễn</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="lsec-card rounded-4 p-3 shadow-sm h-100">
+                <div class="small lsec-muted text-uppercase fw-semibold mb-1">Địa chỉ IP đang bị chặn</div>
+                <div class="fw-bold fs-4 text-danger">@activeBans.Count IP</div>
+                <div class="small lsec-muted">@permanentCount vĩnh viễn &bull; @tempCount tạm thời</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ban IP Form -->
+    <div class="lsec-card rounded-4 p-4 shadow-sm mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-slash-circle text-danger me-2"></i>Chặn địa chỉ IP (Ban Vĩnh Viễn / Tạm Thời)</h5>
+        <form asp-controller="LoginSecurity" asp-action="BanIp" method="post" class="row g-3 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Địa chỉ IP (IPv4 / IPv6):</label>
+                <input type="text" id="input-ban-ip" name="ip" class="form-control" placeholder="Ví dụ: 203.0.113.45" required />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Thời hạn chặn:</label>
+                <select name="durationMode" class="form-select">
+                    <option value="permanent" selected>Vĩnh viễn (Permanent Ban)</option>
+                    <option value="15m">Tạm khóa 15 phút</option>
+                    <option value="60m">Tạm khóa 60 phút</option>
+                    <option value="24h">Tạm khóa 24 giờ</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Lý do chặn:</label>
+                <input type="text" name="reason" class="form-control" placeholder="Tấn công brute-force / dò mật khẩu" />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-danger w-100">
+                    <i class="bi bi-shield-slash me-1"></i>Chặn IP
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Table 1: Active Banned IPs -->
+    <div class="lsec-card rounded-4 overflow-hidden shadow-sm mb-4">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0"><i class="bi bi-hdd-network text-danger me-2"></i>Danh sách IP đang bị chặn</h5>
+            <span class="badge bg-danger-subtle text-danger border border-danger">@activeBans.Count IP</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table lsec-table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase lsec-muted">
+                        <th>Địa chỉ IP</th>
+                        <th>Mức độ</th>
+                        <th>Thời điểm khóa</th>
+                        <th>Hết hạn</th>
+                        <th>Lý do</th>
+                        <th>Người thực hiện</th>
+                        <th class="text-end">Mở khóa</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (activeBans.Any())
+                    {
+                        foreach (var b in activeBans)
+                        {
+                            <tr>
+                                <td><code class="fw-bold text-danger">@b.Ip</code></td>
+                                <td>
+                                    @if (b.IsPermanent)
+                                    {
+                                        <span class="badge bg-dark text-white">VĨNH VIỄN</span>
+                                    }
+                                    else
+                                    {
+                                        var minsLeft = Math.Max(1, (int)Math.Ceiling(((b.ExpiresAtUtc ?? DateTime.UtcNow) - DateTime.UtcNow).TotalMinutes));
+                                        <span class="badge bg-warning text-dark">Tạm khóa (còn @minsLeft phút)</span>
+                                    }
+                                </td>
+                                <td class="small lsec-muted">@b.BannedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                <td class="small">@(b.IsPermanent ? "Không thời hạn" : b.ExpiresAtUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"))</td>
+                                <td class="small">@b.Reason</td>
+                                <td class="small">@b.BannedBy</td>
+                                <td class="text-end">
+                                    <form asp-controller="LoginSecurity" asp-action="UnbanIp" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="ip" value="@b.Ip" />
+                                        <button type="submit" class="btn btn-sm btn-outline-success">
+                                            <i class="bi bi-unlock me-1"></i>Mở khóa IP
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center lsec-muted py-4">Hiện không có địa chỉ IP nào đang bị chặn.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Table 2: Locked / Banned Users -->
+    <div class="lsec-card rounded-4 overflow-hidden shadow-sm mb-4">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0"><i class="bi bi-person-x text-danger me-2"></i>Danh sách Tài khoản đang bị khóa / ban</h5>
+            <span class="badge bg-danger-subtle text-danger border border-danger">@Model.Count() tài khoản</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table lsec-table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase lsec-muted">
+                        <th>ID</th>
+                        <th>Email</th>
+                        <th>Họ tên</th>
+                        <th>Vai trò</th>
+                        <th>Số lần sai</th>
+                        <th>Trạng thái khóa</th>
+                        <th class="text-end">Mở khóa</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        foreach (var u in Model)
+                        {
+                            bool isPermUser = u.Status != 1 || u.LockoutEnd == DateTime.MaxValue;
+                            <tr>
+                                <td><code>#@u.Id</code></td>
+                                <td class="fw-semibold">@u.Email</td>
+                                <td>@u.FullName</td>
+                                <td><span class="badge bg-secondary">@(u.Role?.Name ?? (u.RoleId == 1 ? "Admin" : "User"))</span></td>
+                                <td><span class="badge bg-danger">@u.FailedLoginCount</span></td>
+                                <td>
+                                    @if (isPermUser)
+                                    {
+                                        <span class="badge bg-dark">Khóa tài khoản (Admin/Vĩnh viễn)</span>
+                                    }
+                                    else
+                                    {
+                                        var mins = Math.Max(1, (int)Math.Ceiling((u.LockoutEnd!.Value - DateTime.UtcNow).TotalMinutes));
+                                        <span class="badge bg-warning text-dark">Tạm khóa (còn @mins phút — đến @u.LockoutEnd.Value.ToLocalTime().ToString("HH:mm"))</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <form asp-controller="LoginSecurity" asp-action="UnlockUser" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="userId" value="@u.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-success">
+                                            <i class="bi bi-unlock me-1"></i>Mở khóa tài khoản
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center lsec-muted py-4">Không có tài khoản nào đang bị khóa.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Table 3: Abnormal Login Events -->
+    <div class="lsec-card rounded-4 overflow-hidden shadow-sm">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0"><i class="bi bi-journal-text text-warning me-2"></i>Nhật ký Đăng nhập Bất thường</h5>
+            <span class="badge bg-warning-subtle text-warning border border-warning">@loginEvents.Count sự kiện</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table lsec-table table-hover align-middle mb-0">
+                <thead>
+                    <tr class="small text-uppercase lsec-muted">
+                        <th>Thời gian</th>
+                        <th>Loại sự kiện</th>
+                        <th>Email</th>
+                        <th>Địa chỉ IP</th>
+                        <th>Trình duyệt</th>
+                        <th>Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (loginEvents.Any())
+                    {
+                        foreach (var ev in loginEvents)
+                        {
+                            var badgeClass = ev.EventType switch
+                            {
+                                "AdminUnbanIp" or "AdminUnlockUser" => "bg-success",
+                                "IpAutoBanned60m" or "AdminBanIpPermanent" or "IpBannedAttempt" => "bg-danger",
+                                "AccountLocked15m" or "LockedAccountAttempt" => "bg-warning text-dark",
+                                _ => "bg-secondary"
+                            };
+                            <tr>
+                                <td class="small lsec-muted">@ev.TimestampUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                <td><span class="badge @badgeClass">@ev.EventType</span></td>
+                                <td class="small fw-semibold">@ev.Email</td>
+                                <td class="small">
+                                    <code>@ev.ClientIp</code>
+                                    @if (ev.ClientIp != "unknown" && !ev.EventType.StartsWith("Admin"))
+                                    {
+                                        <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-danger quick-fill-ip" data-ip="@ev.ClientIp" title="Điền IP này vào khung Ban IP">
+                                            <i class="bi bi-slash-circle"></i>
+                                        </button>
+                                    }
+                                </td>
+                                <td class="small lsec-muted text-truncate" style="max-width: 200px;" title="@ev.UserAgent">@ev.UserAgent</td>
+                                <td class="small">@ev.Detail</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center lsec-muted py-4">Chưa có sự kiện đăng nhập bất thường nào được ghi nhận.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.quick-fill-ip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById('input-ban-ip');
+                if (input) {
+                    input.value = btn.dataset.ip || '';
+                    input.focus();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            });
+        });
+    </script>
+}

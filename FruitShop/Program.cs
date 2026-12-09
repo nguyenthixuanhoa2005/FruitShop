@@ -62,6 +62,9 @@ builder.Services.AddSingleton<FruitShop.Services.UploadSecurityService>();
 builder.Services.AddSingleton<FruitShop.Services.SandboxedExecutionService>();
 builder.Services.AddSingleton<FruitShop.Services.SecureFileStorageService>();
 builder.Services.AddSingleton<FruitShop.Interfaces.ISearchService, FruitShop.Services.MeiliSearchService>();
+builder.Services.AddSingleton<FruitShop.Services.RbacAuthorizationService>();
+builder.Services.AddSingleton<FruitShop.Services.ActivityAuditService>();
+builder.Services.AddScoped<FruitShop.Services.AccessReviewService>();
 builder.Services.AddScoped<FruitShop.Services.MeiliSearchSyncService>();
 builder.Services.AddScoped<FruitShop.Services.PasswordPolicyService>();
 
@@ -83,10 +86,96 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.CookieTempDataProviderOption
     options.Cookie.SameSite = SameSiteMode.Lax;
 });
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor |
+                               Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 5;
+    // Tin cậy proxy nội bộ (WSL2 Nginx 172.16.0.0/12, LAN/Docker 10.0.0.0/8, 192.168.0.0/16) cả IPv4 lẫn IPv4-mapped IPv6
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse("172.16.0.0"), 12));
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse("10.0.0.0"), 8));
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse("192.168.0.0"), 16));
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse("::ffff:172.16.0.0"), 108));
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse("::ffff:10.0.0.0"), 104));
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse("::ffff:192.168.0.0"), 112));
+    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse("::ffff:127.0.0.0"), 104));
+});
+
 builder.Services.AddDbContext<FruitShop.Models.FruitShopContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("MyProductDb")));
 
 var app = builder.Build();
+
+// Đọc đúng Public IP thật của người dùng từ Nginx (WSL2) / Cloudflare Tunnel
+app.UseForwardedHeaders();
+app.Use(async (ctx, next) =>
+{
+    var remote = ctx.Connection.RemoteIpAddress;
+    if (remote != null && remote.IsIPv4MappedToIPv6)
+    {
+        remote = remote.MapToIPv4();
+        ctx.Connection.RemoteIpAddress = remote;
+    }
+
+    bool fromTrustedProxy = remote != null && (
+        System.Net.IPAddress.IsLoopback(remote) ||
+        FruitShop.Services.RfiProtectionService.IsPrivateOrReservedIp(remote));
+
+    if (fromTrustedProxy)
+    {
+        System.Net.IPAddress? resolvedPublic = null;
+
+        // 1. Ưu tiên CF-Connecting-IP / True-Client-IP từ Cloudflare
+        foreach (var headerName in new[] { "CF-Connecting-IP", "True-Client-IP" })
+        {
+            if (ctx.Request.Headers.TryGetValue(headerName, out var vals) &&
+                System.Net.IPAddress.TryParse(vals.FirstOrDefault()?.Trim(), out var candidate))
+            {
+                if (candidate.IsIPv4MappedToIPv6) candidate = candidate.MapToIPv4();
+                if (!FruitShop.Services.RfiProtectionService.IsPrivateOrReservedIp(candidate))
+                {
+                    resolvedPublic = candidate;
+                    break;
+                }
+            }
+        }
+
+        // 2. Fallback sang X-Forwarded-For / X-Real-IP (lấy IP công cộng đầu tiên bên trái)
+        if (resolvedPublic == null && ctx.Request.Headers.TryGetValue("X-Forwarded-For", out var xffVals))
+        {
+            foreach (var rawPart in xffVals.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (System.Net.IPAddress.TryParse(rawPart.Trim(), out var candidate))
+                {
+                    if (candidate.IsIPv4MappedToIPv6) candidate = candidate.MapToIPv4();
+                    if (!FruitShop.Services.RfiProtectionService.IsPrivateOrReservedIp(candidate))
+                    {
+                        resolvedPublic = candidate;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (resolvedPublic == null &&
+            ctx.Request.Headers.TryGetValue("X-Real-IP", out var xriVals) &&
+            System.Net.IPAddress.TryParse(xriVals.FirstOrDefault()?.Trim(), out var xriCandidate))
+        {
+            if (xriCandidate.IsIPv4MappedToIPv6) xriCandidate = xriCandidate.MapToIPv4();
+            if (!FruitShop.Services.RfiProtectionService.IsPrivateOrReservedIp(xriCandidate))
+            {
+                resolvedPublic = xriCandidate;
+            }
+        }
+
+        if (resolvedPublic != null)
+        {
+            ctx.Connection.RemoteIpAddress = resolvedPublic;
+        }
+    }
+
+    await next();
+});
 
 
 // Configure the HTTP request pipeline.
@@ -155,6 +244,27 @@ app.UseMiddleware<FruitShop.Middleware.XssProtectionMiddleware>();
 // Sử dụng Session trước Authorization
 app.UseSession();
 
+// Chặn toàn bộ truy cập từ các IP bị Admin Ban Vĩnh Viễn (vẫn cho Admin đang đăng nhập mở khóa ở /LoginSecurity)
+app.Use(async (ctx, next) =>
+{
+    var clientIp = ctx.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+    var ipBanService = ctx.RequestServices.GetRequiredService<FruitShop.Services.IpBanService>();
+    var banInfo = ipBanService.GetBanInfo(clientIp);
+    if (banInfo != null && banInfo.IsPermanent)
+    {
+        bool isAdminUnbanPath = ctx.Session.GetString("UserRole") == "1" &&
+                                (ctx.Request.Path.StartsWithSegments("/LoginSecurity", StringComparison.OrdinalIgnoreCase));
+        if (!isAdminUnbanPath)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            ctx.Response.ContentType = "text/plain; charset=utf-8";
+            await ctx.Response.WriteAsync($"403 - Địa chỉ IP của bạn ({banInfo.Ip}) đã bị quản trị viên khóa vĩnh viễn ({banInfo.Reason}).");
+            return;
+        }
+    }
+    await next();
+});
+
 // Kiểm tra tính toàn vẹn của AuthToken cookie gắn với phiên đăng nhập
 app.Use(async (ctx, next) =>
 {
@@ -165,6 +275,9 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+
+// Tầng middleware ghi log hoạt động chi tiết User/Admin & phát hiện bất thường (Chương 10)
+app.UseMiddleware<FruitShop.Middleware.ActivityAuditMiddleware>();
 
 app.UseAuthorization();
 
@@ -210,6 +323,8 @@ using (var scope = app.Services.CreateScope())
             cmd.ExecuteNonQuery();
 
             FruitShop.Services.SecurityAuditStore.EnsureSchema(rawConn);
+            var rbac = scope.ServiceProvider.GetRequiredService<FruitShop.Services.RbacAuthorizationService>();
+            rbac.EnsureSeeded();
         }
     }
     catch

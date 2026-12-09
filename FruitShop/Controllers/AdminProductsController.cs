@@ -23,7 +23,7 @@ using FruitShop.Services;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.ProductsManage)]
     public class AdminProductsController : Controller
     {
         private readonly FruitShopContext _context;

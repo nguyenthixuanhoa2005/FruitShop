@@ -15,7 +15,7 @@ using FruitShop.Filters;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.InventoryManage)]
     public class InventoryController : Controller
     {
         private readonly FruitShopContext _context;

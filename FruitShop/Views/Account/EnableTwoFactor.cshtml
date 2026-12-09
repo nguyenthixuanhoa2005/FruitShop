@@ -3,6 +3,8 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
     bool isEnabled = ViewBag.TwoFactorEnabled == true;
     bool isAdmin = ViewBag.IsAdmin == true;
+    var isPrivileged = isAdmin || FruitShop.Services.RbacAuthorizationService.IsPrivilegedRole(
+        byte.TryParse(Context.Session.GetString("UserRole"), out var rId) ? rId : (byte?)null);
 }
 
 <div class="container py-5">
@@ -30,9 +32,12 @@
                     <a asp-action="EnableTwoFactor" class="list-group-item list-group-item-action border-0 py-3 active rounded-3 mb-2">
                         <i class="fas fa-shield-alt me-2"></i>Xác thực 2FA
                     </a>
-                    <a asp-controller="Orders" asp-action="Index" class="list-group-item list-group-item-action border-0 py-3 rounded-3">
-                        <i class="fas fa-shopping-bag me-2"></i>Đơn hàng của tôi
-                    </a>
+                    @if (!isPrivileged)
+                    {
+                        <a asp-controller="Orders" asp-action="Index" class="list-group-item list-group-item-action border-0 py-3 rounded-3">
+                            <i class="fas fa-shopping-bag me-2"></i>Đơn hàng của tôi
+                        </a>
+                    }
                 </div>
             </div>
         </div>

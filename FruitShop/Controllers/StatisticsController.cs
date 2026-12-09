@@ -10,7 +10,7 @@ using FruitShop.Filters;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.StatisticsView)]
     public class StatisticsController : Controller
     {
         private readonly FruitShopContext _context;

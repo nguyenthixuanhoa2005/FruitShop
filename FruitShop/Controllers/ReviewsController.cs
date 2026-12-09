@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 
 namespace FruitShop.Controllers
 {
+    [FruitShop.Filters.AdminSecurityFilter(Permission = FruitShop.Services.Permissions.ReviewsManage)]
     public class ReviewsController : Controller
     {
         private readonly FruitShopContext _context;

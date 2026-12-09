@@ -233,7 +233,7 @@ namespace FruitShop.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        [AdminSecurityFilter]
+        [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.SecurityView)]
         [HttpGet("Files/AdminAudit")]
         public async Task<IActionResult> AdminAudit()
         {

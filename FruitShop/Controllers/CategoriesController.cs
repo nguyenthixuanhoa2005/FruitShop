@@ -18,7 +18,7 @@ using FruitShop.Services;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.CategoriesManage)]
     public class CategoriesController : Controller
     {
         private readonly FruitShopContext _context;

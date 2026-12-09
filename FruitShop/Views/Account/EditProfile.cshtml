@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = "Chỉnh sửa hồ sơ";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var isPrivileged = FruitShop.Services.RbacAuthorizationService.IsPrivilegedRole(
+        byte.TryParse(Context.Session.GetString("UserRole"), out var rId) ? rId : (byte?)null);
 }
 
 <div class="container py-5">
@@ -26,9 +28,12 @@
                     <a asp-action="ChangePassword" class="list-group-item list-group-item-action border-0 py-3 rounded-3 mb-2">
                         <i class="fas fa-key me-2"></i>Đổi mật khẩu
                     </a>
-                    <a asp-controller="Orders" asp-action="Index" class="list-group-item list-group-item-action border-0 py-3 rounded-3">
-                        <i class="fas fa-shopping-bag me-2"></i>Đơn hàng của tôi
-                    </a>
+                    @if (!isPrivileged)
+                    {
+                        <a asp-controller="Orders" asp-action="Index" class="list-group-item list-group-item-action border-0 py-3 rounded-3">
+                            <i class="fas fa-shopping-bag me-2"></i>Đơn hàng của tôi
+                        </a>
+                    }
                 </div>
             </div>
         </div>

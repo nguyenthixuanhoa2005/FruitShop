@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FruitShop.Controllers
 {
-    [AdminSecurityFilter]
+    [AdminSecurityFilter(Permission = FruitShop.Services.Permissions.SecurityView)]
     [Route("RfiSecurity")]
     public class RfiSecurityController : Controller
     {

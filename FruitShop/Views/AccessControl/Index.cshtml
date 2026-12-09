@@ -1,0 +1,451 @@
+@using FruitShop.Services
+@using FruitShop.Models
+@{
+    ViewData["Title"] = "Phân quyền RBAC, Audit Log & Đánh giá quyền (Chương 10)";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    string activeTab = ViewBag.ActiveTab?.ToString() ?? "rbac";
+    var roles = ViewBag.Roles as IReadOnlyList<RoleInfo> ?? Array.Empty<RoleInfo>();
+    var permissions = ViewBag.Permissions as List<PermissionDefinition> ?? new List<PermissionDefinition>();
+    var matrix = ViewBag.Matrix as Dictionary<byte, HashSet<string>> ?? new Dictionary<byte, HashSet<string>>();
+    var auditLogs = ViewBag.AuditLogs as List<ActivityAuditEntry> ?? new List<ActivityAuditEntry>();
+    var summary = ViewBag.Summary as ActivityAuditSummary ?? new ActivityAuditSummary();
+    var reviews = ViewBag.Reviews as List<AccessReviewItem> ?? new List<AccessReviewItem>();
+    var privilegedUsers = ViewBag.PrivilegedUsers as List<User> ?? new List<User>();
+    string reviewCycle = ViewBag.ReviewCycle?.ToString() ?? "2026-Q4";
+    bool isSuperAdmin = ViewBag.IsSuperAdmin is bool b && b;
+
+    string filterActor = ViewBag.FilterActorType?.ToString() ?? "";
+    string filterRisk = ViewBag.FilterRiskLevel?.ToString() ?? "";
+    bool filterAnomalies = ViewBag.FilterAnomaliesOnly is bool a && a;
+    string filterSearch = ViewBag.FilterSearch?.ToString() ?? "";
+    int pendingReviews = reviews.Count(r => r.Decision == "Pending");
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="bi bi-shield-lock-fill text-primary me-2"></i>Quản trị Phân quyền (RBAC), Audit Log &amp; Access Review</h2>
+            <p class="text-muted mb-0">Áp dụng nguyên tắc Least Privilege, phân quyền theo vai trò, ghi nhật ký hoạt động bất thường và đánh giá quyền định kỳ.</p>
+        </div>
+        <span class="badge bg-dark fs-6 px-3 py-2">Chu kỳ Review: @reviewCycle</span>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-primary">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Hoạt động ghi nhận (24h)</div>
+                    <div class="fs-3 fw-bold text-primary">@summary.TotalLogs24h</div>
+                    <div class="small text-muted">Admin/Staff: @summary.AdminActions24h | User: @summary.UserActions24h</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-danger">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Cảnh báo bất thường (24h)</div>
+                    <div class="fs-3 fw-bold text-danger">@summary.AnomalyCount24h</div>
+                    <div class="small text-muted">Vi phạm 403 / IP thay đổi / Burst</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-warning">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Truy cập bị từ chối (403)</div>
+                    <div class="fs-3 fw-bold text-warning">@summary.DeniedCount24h</div>
+                    <div class="small text-muted">Chặn bởi Least Privilege Filter</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-info">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Access Review chờ duyệt</div>
+                    <div class="fs-3 fw-bold text-info">@pendingReviews</div>
+                    <div class="small text-muted">Tài khoản đặc quyền: @privilegedUsers.Count</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "rbac" ? "active fw-bold" : "")" href="?tab=rbac">
+                <i class="bi bi-diagram-3 me-1"></i>Ma trận Phân quyền (RBAC &amp; Least Privilege)
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "audit" ? "active fw-bold" : "")" href="?tab=audit">
+                <i class="bi bi-journal-text me-1"></i>Nhật ký Hoạt động &amp; Bất thường
+                @if (summary.AnomalyCount24h > 0)
+                {
+                    <span class="badge bg-danger ms-1">@summary.AnomalyCount24h</span>
+                }
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "review" ? "active fw-bold" : "")" href="?tab=review">
+                <i class="bi bi-person-check me-1"></i>Đánh giá Quyền Định kỳ
+                @if (pendingReviews > 0)
+                {
+                    <span class="badge bg-warning text-dark ms-1">@pendingReviews</span>
+                }
+            </a>
+        </li>
+    </ul>
+
+    @if (activeTab == "rbac")
+    {
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-grid-3x3-gap me-2 text-primary"></i>Ma trận Phân quyền theo Vai trò (Role-Permission Matrix)</h5>
+                <span class="text-muted small">Mỗi vai trò chỉ được cấp quyền tối thiểu đúng phạm vi nghiệp vụ</span>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã quyền / Chức năng</th>
+                            <th>Module</th>
+                            @foreach (var r in roles)
+                            {
+                                <th class="text-center" style="min-width:115px;">
+                                    <div class="fw-bold">@r.Name</div>
+                                    <div class="text-muted" style="font-size:0.72rem;">Role #@r.Id</div>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in permissions)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">
+                                        @p.Name
+                                        @if (p.IsSensitive)
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger ms-1" style="font-size:0.7rem;">Nhạy cảm</span>
+                                        }
+                                    </div>
+                                    <code class="small text-muted">@p.Code</code>
+                                </td>
+                                <td><span class="badge bg-secondary-subtle text-dark">@p.Module</span></td>
+                                @foreach (var r in roles)
+                                {
+                                    bool hasPerm = matrix.TryGetValue(r.Id, out var set) && set.Contains(p.Code);
+                                    <td class="text-center">
+                                        @if (r.Id == 1)
+                                        {
+                                            <span class="badge bg-success"><i class="bi bi-check-lg"></i></span>
+                                        }
+                                        else if (isSuperAdmin)
+                                        {
+                                            <form asp-action="TogglePermission" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="roleId" value="@r.Id" />
+                                                <input type="hidden" name="permissionCode" value="@p.Code" />
+                                                <input type="hidden" name="grant" value="@(!hasPerm ? "true" : "false")" />
+                                                <button type="submit" class="btn btn-sm @(hasPerm ? "btn-success" : "btn-outline-secondary")" title="@(hasPerm ? "Nhấn để thu hồi" : "Nhấn để cấp quyền")">
+                                                    <i class="bi @(hasPerm ? "bi-check-lg" : "bi-dash")"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge @(hasPerm ? "bg-success" : "bg-light text-muted")">
+                                                <i class="bi @(hasPerm ? "bi-check-lg" : "bi-dash")"></i>
+                                            </span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-people-fill me-2 text-primary"></i>Danh sách Tài khoản Đặc quyền (Admin &amp; Staff)</h5>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Email</th>
+                            <th>Họ tên</th>
+                            <th>Vai trò hiện tại</th>
+                            <th>2FA</th>
+                            <th>Trạng thái</th>
+                            @if (isSuperAdmin)
+                            {
+                                <th>Điều chỉnh vai trò (Least Privilege)</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in privilegedUsers)
+                        {
+                            <tr>
+                                <td>#@u.Id</td>
+                                <td class="fw-semibold">@u.Email</td>
+                                <td>@u.FullName</td>
+                                <td><span class="badge bg-primary-subtle text-primary">@RbacAuthorizationService.GetRoleDisplayName(u.RoleId)</span></td>
+                                <td>
+                                    @if (u.TwoFactorEnabled)
+                                    {
+                                        <span class="badge bg-success">Đã bật</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Chưa bật</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (u.Status == 1)
+                                    {
+                                        <span class="badge bg-success-subtle text-success">Hoạt động</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger">Đã khóa</span>
+                                    }
+                                </td>
+                                @if (isSuperAdmin)
+                                {
+                                    <td>
+                                        <form asp-action="AssignRole" method="post" class="d-flex gap-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="userId" value="@u.Id" />
+                                            <select name="roleId" class="form-select form-select-sm" style="max-width:240px;">
+                                                @foreach (var r in roles)
+                                                {
+                                                    <option value="@r.Id" selected="@(u.RoleId == r.Id)">@r.DisplayName</option>
+                                                }
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Lưu</button>
+                                        </form>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else if (activeTab == "audit")
+    {
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <form method="get" class="row g-2 align-items-end">
+                    <input type="hidden" name="tab" value="audit" />
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Tìm kiếm (Email / IP / Path)</label>
+                        <input type="text" name="search" value="@filterSearch" class="form-control form-control-sm" placeholder="admin@fruitshop.com hoặc 127.0.0.1" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">Đối tượng</label>
+                        <select name="actorType" class="form-select form-select-sm">
+                            <option value="">Tất cả</option>
+                            <option value="Admin" selected="@(filterActor == "Admin")">Admin</option>
+                            <option value="Staff" selected="@(filterActor == "Staff")">Staff</option>
+                            <option value="User" selected="@(filterActor == "User")">User</option>
+                            <option value="Guest" selected="@(filterActor == "Guest")">Guest</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">Mức độ rủi ro</label>
+                        <select name="riskLevel" class="form-select form-select-sm">
+                            <option value="">Tất cả</option>
+                            <option value="Critical" selected="@(filterRisk == "Critical")">Critical</option>
+                            <option value="High" selected="@(filterRisk == "High")">High</option>
+                            <option value="Medium" selected="@(filterRisk == "Medium")">Medium</option>
+                            <option value="Info" selected="@(filterRisk == "Info")">Info</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="checkbox" name="anomaliesOnly" value="true" id="anomaliesOnly" checked="@filterAnomalies" />
+                            <label class="form-check-label small fw-semibold text-danger" for="anomaliesOnly">Chỉ hiện hành vi bất thường</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary flex-grow-1"><i class="bi bi-funnel me-1"></i>Lọc</button>
+                        <a href="?tab=audit" class="btn btn-sm btn-outline-secondary">Xóa</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Thời gian (UTC+7)</th>
+                            <th>Tác nhân</th>
+                            <th>Vai trò</th>
+                            <th>Hành động</th>
+                            <th>Tài nguyên</th>
+                            <th>IP</th>
+                            <th>Rủi ro / Bất thường</th>
+                            <th>Chi tiết</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (auditLogs.Count == 0)
+                        {
+                            <tr><td colspan="8" class="text-center py-4 text-muted">Chưa có nhật ký nào khớp điều kiện lọc.</td></tr>
+                        }
+                        @foreach (var log in auditLogs)
+                        {
+                            var badgeClass = log.RiskLevel switch
+                            {
+                                "Critical" => "bg-danger",
+                                "High" => "bg-warning text-dark",
+                                "Medium" => "bg-info text-dark",
+                                _ => "bg-secondary-subtle text-dark"
+                            };
+                            <tr class="@(log.IsAnomaly ? "table-danger" : "")">
+                                <td class="text-nowrap">@log.TimestampUtc.AddHours(7).ToString("dd/MM HH:mm:ss")</td>
+                                <td>
+                                    <div class="fw-semibold">@log.UserEmail</div>
+                                    <span class="badge bg-dark-subtle text-dark">@log.ActorType</span>
+                                </td>
+                                <td>@log.RoleName</td>
+                                <td><code>@log.Action</code> <span class="badge bg-light text-dark">@log.StatusCode</span></td>
+                                <td class="text-break" style="max-width:200px;">@log.TargetResource</td>
+                                <td><code>@log.ClientIp</code></td>
+                                <td>
+                                    <span class="badge @badgeClass">@log.RiskLevel</span>
+                                    @if (log.IsAnomaly && !string.IsNullOrWhiteSpace(log.AnomalyReason))
+                                    {
+                                        <div class="text-danger fw-semibold mt-1">@log.AnomalyReason</div>
+                                    }
+                                </td>
+                                <td class="text-break" style="max-width:260px;">@log.Detail</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h5 class="fw-bold mb-1">Đánh giá quyền truy cập định kỳ (Periodic Access Review)</h5>
+                    <p class="text-muted mb-0 small">Hệ thống tự động rà soát tài khoản đặc quyền không hoạt động (&gt;30 ngày), thiếu 2FA, quá hạn mật khẩu (&gt;90 ngày) hoặc dư thừa SuperAdmin.</p>
+                </div>
+                <form asp-action="RunAccessReview" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-search me-1"></i>Chạy quét đánh giá định kỳ (@reviewCycle)
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Chu kỳ</th>
+                            <th>Tài khoản</th>
+                            <th>Vai trò hiện tại</th>
+                            <th>Phát hiện / Lý do</th>
+                            <th>Khuyến nghị</th>
+                            <th>Trạng thái</th>
+                            <th>Xử lý</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (reviews.Count == 0)
+                        {
+                            <tr><td colspan="7" class="text-center py-4 text-muted">Chưa có bản ghi đánh giá quyền. Nhấn "Chạy quét đánh giá định kỳ" để kiểm tra.</td></tr>
+                        }
+                        @foreach (var r in reviews)
+                        {
+                            <tr>
+                                <td><span class="badge bg-dark">@r.ReviewCycle</span></td>
+                                <td class="fw-semibold">@r.ReviewedUserEmail</td>
+                                <td>@RbacAuthorizationService.GetRoleDisplayName(r.CurrentRoleId)</td>
+                                <td style="max-width:320px;">@r.FindingReason</td>
+                                <td><code>@r.RecommendedAction</code></td>
+                                <td>
+                                    @if (r.Decision == "Pending")
+                                    {
+                                        <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                                    }
+                                    else if (r.Decision == "Revoked")
+                                    {
+                                        <span class="badge bg-danger">Đã thu hồi quyền</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Đã duyệt giữ quyền</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (r.Decision == "Pending")
+                                    {
+                                        <div class="d-flex gap-1 flex-wrap">
+                                            <form asp-action="ReviewDecision" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="reviewId" value="@r.Id" />
+                                                <input type="hidden" name="decision" value="Revoked" />
+                                                <button type="submit" class="btn btn-sm btn-danger" title="Hạ về User (#2)">Thu hồi quyền</button>
+                                            </form>
+                                            <form asp-action="ReviewDecision" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="reviewId" value="@r.Id" />
+                                                <input type="hidden" name="decision" value="Locked" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Khóa TK</button>
+                                            </form>
+                                            <form asp-action="ReviewDecision" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="reviewId" value="@r.Id" />
+                                                <input type="hidden" name="decision" value="Approved" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success">Giữ quyền</button>
+                                            </form>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Bởi @r.ReviewerEmail (@r.ReviewedAtUtc?.AddHours(7).ToString("dd/MM/yyyy"))</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

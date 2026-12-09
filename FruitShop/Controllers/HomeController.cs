@@ -340,6 +340,7 @@ namespace FruitShop.Controllers
             HttpContext.Session.SetString("UserEmail", user.Email ?? "");
             HttpContext.Session.SetString("UserName", user.FullName ?? "");
             HttpContext.Session.SetString("UserRole", user.RoleId?.ToString() ?? "2");
+            HttpContext.Session.SetString("SessionIp", HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
             _authTokenService.IssueSessionAuthCookie(HttpContext, user.Id, rememberMe);
 
             // Load giỏ hàng từ database vào Session
@@ -357,8 +358,8 @@ namespace FruitShop.Controllers
                 HttpContext.Session.SetString("Cart", JsonSerializer.Serialize(cart));
             }
 
-            // Bắt buộc Admin (RoleId == 1) bật 2FA và đổi mật khẩu định kỳ 90 ngày
-            if (user.RoleId == 1)
+            // Bắt buộc tài khoản đặc quyền (Admin/Staff) bật 2FA và đổi mật khẩu định kỳ 90 ngày
+            if (RbacAuthorizationService.IsPrivilegedRole(user.RoleId))
             {
                 if (!user.TwoFactorEnabled)
                 {

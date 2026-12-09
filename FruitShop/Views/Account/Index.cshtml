@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = "Tài khoản của tôi";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var isPrivileged = FruitShop.Services.RbacAuthorizationService.IsPrivilegedRole(
+        byte.TryParse(Context.Session.GetString("UserRole"), out var rId) ? rId : (byte?)null);
 }
 
 <div class="container py-5">
@@ -29,15 +31,21 @@
                     <a asp-action="EnableTwoFactor" class="list-group-item list-group-item-action border-0 py-3 rounded-3 mb-2">
                         <i class="fas fa-shield-alt me-2"></i>Xác thực 2FA
                     </a>
-                    <a asp-controller="Orders" asp-action="Index" class="list-group-item list-group-item-action border-0 py-3 rounded-3 mb-2">
-                        <i class="fas fa-shopping-bag me-2"></i>Đơn hàng của tôi
-                    </a>
+                    @if (!isPrivileged)
+                    {
+                        <a asp-controller="Orders" asp-action="Index" class="list-group-item list-group-item-action border-0 py-3 rounded-3 mb-2">
+                            <i class="fas fa-shopping-bag me-2"></i>Đơn hàng của tôi
+                        </a>
+                    }
                     <a asp-controller="Files" asp-action="Index" class="list-group-item list-group-item-action border-0 py-3 rounded-3 mb-2">
                         <i class="fas fa-file-shield me-2"></i>Tài liệu &amp; Hóa đơn
                     </a>
-                    <a asp-controller="Home" asp-action="ReportIncident" class="list-group-item list-group-item-action border-0 py-3 rounded-3 text-danger">
-                        <i class="fas fa-exclamation-triangle me-2"></i>Báo cáo sự cố bảo mật
-                    </a>
+                    @if (!isPrivileged)
+                    {
+                        <a asp-controller="Home" asp-action="ReportIncident" class="list-group-item list-group-item-action border-0 py-3 rounded-3 text-danger">
+                            <i class="fas fa-exclamation-triangle me-2"></i>Báo cáo sự cố bảo mật
+                        </a>
+                    }
                 </div>
             </div>
         </div>
