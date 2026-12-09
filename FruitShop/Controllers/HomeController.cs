@@ -116,7 +116,13 @@ namespace FruitShop.Controllers
 
         public IActionResult Login(string? returnUrl = null)
         {
-            return View(new LoginViewModel { ReturnUrl = returnUrl });
+            var model = new LoginViewModel { ReturnUrl = returnUrl };
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            if (_ipBanService.GetBanInfo(ip) is { } banInfo)
+            {
+                model.ErrorMessage = BuildIpBanMessage(banInfo);
+            }
+            return View(model);
         }
 
         [HttpPost]
@@ -141,11 +147,13 @@ namespace FruitShop.Controllers
             }
 
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-            if (_ipBanService.IsBanned(ip))
+            var ua = Request.Headers.UserAgent.ToString();
+            if (_ipBanService.GetBanInfo(ip) is { } activeBan)
             {
                 _logger.LogWarning("Từ chối đăng nhập từ IP đang bị chặn: ip={Ip}, user={User}", ip, model.Email);
+                _ipBanService.RecordLoginEvent("IpBannedAttempt", model.Email, ip, ua, $"Từ chối đăng nhập vì IP đang bị chặn ({activeBan.Reason}).");
                 Response.StatusCode = 403;
-                model.ErrorMessage = "Địa chỉ IP của bạn đã bị tạm khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau.";
+                model.ErrorMessage = BuildIpBanMessage(activeBan);
                 return View(model);
             }
 
@@ -154,18 +162,33 @@ namespace FruitShop.Controllers
 
             if (user == null)
             {
-                var ipFails = RegisterIpFailure(ip);
+                var ipFails = RegisterIpFailure(ip, model.Email, ua);
                 _logger.LogWarning("Đăng nhập thất bại (email không tồn tại): user={User}, ip={Ip}, ipFailCount={Count}", model.Email, ip, ipFails);
+                _ipBanService.RecordLoginEvent("UnknownEmail", model.Email, ip, ua, $"Thử đăng nhập với email không tồn tại (IP sai lần thứ {ipFails}/{IpBanService.MaxFailures}).");
 
-                model.ErrorMessage = "Email hoặc mật khẩu không chính xác";
+                if (_ipBanService.GetBanInfo(ip) is { } newBan)
+                {
+                    Response.StatusCode = 403;
+                    model.ErrorMessage = BuildIpBanMessage(newBan);
+                }
+                else
+                {
+                    model.ErrorMessage = "Email hoặc mật khẩu không chính xác";
+                }
                 return View(model);
             }
 
             if (user.Status != 1 || (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow))
             {
-                var ipFails = RegisterIpFailure(ip);
+                var ipFails = RegisterIpFailure(ip, model.Email, ua);
                 _logger.LogWarning("Cố gắng đăng nhập vào tài khoản đang bị khóa: user={User}, ip={Ip}, ipFailCount={IpFails}", model.Email, ip, ipFails);
-                if (user.Status != 1 || user.LockoutEnd == DateTime.MaxValue)
+                _ipBanService.RecordLoginEvent("LockedAccountAttempt", model.Email, ip, ua, $"Cố đăng nhập vào tài khoản đang bị khóa (IP sai lần thứ {ipFails}/{IpBanService.MaxFailures}).");
+                if (_ipBanService.GetBanInfo(ip) is { } newBan)
+                {
+                    Response.StatusCode = 403;
+                    model.ErrorMessage = BuildIpBanMessage(newBan);
+                }
+                else if (user.Status != 1 || user.LockoutEnd == DateTime.MaxValue)
                 {
                     model.ErrorMessage = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.";
                 }
@@ -205,16 +228,29 @@ namespace FruitShop.Controllers
                 {
                     user.LockoutEnd = DateTime.UtcNow.AddMinutes(15);
                     _logger.LogWarning("Tài khoản bị tạm khóa 15 phút do đăng nhập sai {Count} lần: user={User}, ip={Ip}", user.FailedLoginCount, model.Email, ip);
+                    _ipBanService.RecordLoginEvent("AccountLocked15m", model.Email, ip, ua, $"Khóa tài khoản 15 phút sau {user.FailedLoginCount} lần nhập sai mật khẩu.");
+                }
+                else
+                {
+                    _ipBanService.RecordLoginEvent("WrongPassword", model.Email, ip, ua, $"Sai mật khẩu lần {user.FailedLoginCount}/5.");
                 }
                 _context.Users.Update(user);
                 await _context.SaveChangesAsync();
 
-                var ipFails = RegisterIpFailure(ip);
+                var ipFails = RegisterIpFailure(ip, model.Email, ua);
                 _logger.LogWarning("Đăng nhập sai mật khẩu: user={User}, ip={Ip}, userFailCount={UserFails}, ipFailCount={IpFails}", model.Email, ip, user.FailedLoginCount, ipFails);
 
-                model.ErrorMessage = user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow
-                    ? "Tài khoản đã bị tạm khóa 15 phút do đăng nhập sai quá 5 lần."
-                    : "Email hoặc mật khẩu không chính xác";
+                if (_ipBanService.GetBanInfo(ip) is { } newBan)
+                {
+                    Response.StatusCode = 403;
+                    model.ErrorMessage = BuildIpBanMessage(newBan);
+                }
+                else
+                {
+                    model.ErrorMessage = user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow
+                        ? "Tài khoản đã bị tạm khóa 15 phút do đăng nhập sai quá 5 lần."
+                        : "Email hoặc mật khẩu không chính xác";
+                }
                 return View(model);
             }
 
@@ -276,6 +312,8 @@ namespace FruitShop.Controllers
 
             if (!_totpService.VerifyCode(user.TwoFactorSecret, code))
             {
+                var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                _ipBanService.RecordLoginEvent("Invalid2FA", user.Email, ip, Request.Headers.UserAgent.ToString(), "Nhập sai mã xác thực 2 yếu tố (2FA/TOTP).");
                 ViewBag.Error = "Mã xác thực 6 số không chính xác hoặc đã hết hạn.";
                 return View();
             }
@@ -726,12 +764,26 @@ namespace FruitShop.Controllers
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
 
-        private int RegisterIpFailure(string ip)
+        private static string BuildIpBanMessage(IpBanRecord ban)
+        {
+            if (ban.IsPermanent)
+            {
+                return $"Địa chỉ IP của bạn ({ban.Ip}) đã bị quản trị viên khóa VĨNH VIỄN ({ban.Reason}). Vui lòng liên hệ quản trị viên để được mở khóa.";
+            }
+
+            var remaining = (ban.ExpiresAtUtc ?? DateTime.UtcNow) - DateTime.UtcNow;
+            var remainingMinutes = Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes));
+            var unlockLocalTime = (ban.ExpiresAtUtc ?? DateTime.UtcNow).ToLocalTime().ToString("HH:mm");
+            return $"Địa chỉ IP của bạn ({ban.Ip}) đang bị tạm khóa đến {unlockLocalTime} (còn khoảng {remainingMinutes} phút) do đăng nhập sai nhiều lần. Vui lòng thử lại sau.";
+        }
+
+        private int RegisterIpFailure(string ip, string? email = null, string? userAgent = null)
         {
             var ipFails = _ipBanService.RegisterFailure(ip, IpBanService.FailureWindow);
             if (ipFails >= IpBanService.MaxFailures)
             {
-                _ipBanService.Ban(ip, IpBanService.BanDuration);
+                _ipBanService.Ban(ip, IpBanService.BanDuration, $"Đăng nhập sai {ipFails} lần liên tiếp", "Hệ thống (Auto-Ban)");
+                _ipBanService.RecordLoginEvent("IpAutoBanned60m", email, ip, userAgent, $"Tự động chặn IP {ip} trong {(int)IpBanService.BanDuration.TotalMinutes} phút do sai liên tiếp {ipFails} lần.");
                 _logger.LogWarning("Đã chặn IP {Ip} trong {Minutes} phút do đăng nhập sai liên tiếp.", ip, IpBanService.BanDuration.TotalMinutes);
             }
             return ipFails;

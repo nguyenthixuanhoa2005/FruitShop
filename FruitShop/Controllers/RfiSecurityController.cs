@@ -151,6 +151,32 @@ namespace FruitShop.Controllers
             });
         }
 
+        [HttpPost("AddTrustedDomain")]
+        [ValidateAntiForgeryToken]
+        public IActionResult AddTrustedDomain(string? domain)
+        {
+            var (success, message) = _rfiService.AddTrustedDomain(domain);
+            return Json(new
+            {
+                success,
+                message,
+                domains = _rfiService.TrustedOutboundDomains
+            });
+        }
+
+        [HttpPost("RemoveTrustedDomain")]
+        [ValidateAntiForgeryToken]
+        public IActionResult RemoveTrustedDomain(string? domain)
+        {
+            var (success, message) = _rfiService.RemoveTrustedDomain(domain);
+            return Json(new
+            {
+                success,
+                message,
+                domains = _rfiService.TrustedOutboundDomains
+            });
+        }
+
         private static object? ToBlockedDto(RfiBlockedEvent? ev)
         {
             if (ev == null) return null;

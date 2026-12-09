@@ -13,6 +13,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace FruitShop.Services
@@ -46,13 +48,21 @@ namespace FruitShop.Services
         private readonly ConcurrentQueue<SandboxExecutionAudit> _auditLogs = new();
         private readonly RfiProtectionService _rfiService;
         private readonly ILogger<SandboxedExecutionService> _logger;
+        private readonly SecurityAuditStore _auditStore;
 
         public SandboxedExecutionService(
             RfiProtectionService rfiService,
-            ILogger<SandboxedExecutionService> logger)
+            ILogger<SandboxedExecutionService> logger,
+            IConfiguration? configuration = null,
+            IHostEnvironment? env = null)
         {
             _rfiService = rfiService;
             _logger = logger;
+            _auditStore = new SecurityAuditStore(configuration, env?.ContentRootPath);
+            foreach (var audit in _auditStore.LoadSandboxAudits(MaxAuditEntries))
+            {
+                _auditLogs.Enqueue(audit);
+            }
         }
 
         private sealed class EphemeralSandboxContext : AssemblyLoadContext
@@ -417,6 +427,8 @@ namespace FruitShop.Services
             while (_auditLogs.Count > MaxAuditEntries && _auditLogs.TryDequeue(out _))
             {
             }
+
+            _auditStore.SaveSandboxAudit(audit);
         }
 
         /// <summary>

@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace FruitShop.Services
 {
@@ -45,9 +46,21 @@ namespace FruitShop.Services
         private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(200);
         private readonly ConcurrentQueue<RfiBlockedEvent> _recentEvents = new();
         private readonly HashSet<string> _trustedOutboundDomains;
+        private readonly object _domainLock = new();
+        private readonly SecurityAuditStore _auditStore;
 
-        public RfiProtectionService(IConfiguration configuration)
+        private static readonly Regex ValidDomainRegex = new(
+            @"^(?=.{3,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled,
+            RegexTimeout);
+
+        public RfiProtectionService(IConfiguration configuration, IHostEnvironment? env = null)
         {
+            _auditStore = new SecurityAuditStore(configuration, env?.ContentRootPath);
+            foreach (var ev in _auditStore.LoadRfiEvents(MaxAuditEntries))
+            {
+                _recentEvents.Enqueue(ev);
+            }
             var configured = configuration.GetSection("RfiProtection:TrustedOutboundDomains").Get<string[]>();
             var defaults = new[]
             {
@@ -59,20 +72,39 @@ namespace FruitShop.Services
                 "placehold.co"
             };
 
-            _trustedOutboundDomains = new HashSet<string>(
-                (configured != null && configured.Length > 0 ? configured : defaults)
-                    .Where(d => !string.IsNullOrWhiteSpace(d))
-                    .Select(d => d.Trim().ToLowerInvariant()),
-                StringComparer.OrdinalIgnoreCase);
-
-            var meiliUrl = configuration["Meilisearch:Url"];
-            if (Uri.TryCreate(meiliUrl, UriKind.Absolute, out var meiliUri) && !string.IsNullOrWhiteSpace(meiliUri.Host))
+            var savedDomains = _auditStore.LoadTrustedDomains();
+            if (savedDomains != null)
             {
-                _trustedOutboundDomains.Add(meiliUri.Host.ToLowerInvariant());
+                _trustedOutboundDomains = new HashSet<string>(
+                    savedDomains.Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d.Trim().ToLowerInvariant()),
+                    StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                _trustedOutboundDomains = new HashSet<string>(
+                    (configured != null && configured.Length > 0 ? configured : defaults)
+                        .Where(d => !string.IsNullOrWhiteSpace(d))
+                        .Select(d => d.Trim().ToLowerInvariant()),
+                    StringComparer.OrdinalIgnoreCase);
+
+                var meiliUrl = configuration["Meilisearch:Url"];
+                if (Uri.TryCreate(meiliUrl, UriKind.Absolute, out var meiliUri) && !string.IsNullOrWhiteSpace(meiliUri.Host))
+                {
+                    _trustedOutboundDomains.Add(meiliUri.Host.ToLowerInvariant());
+                }
             }
         }
 
-        public IReadOnlyCollection<string> TrustedOutboundDomains => _trustedOutboundDomains.OrderBy(x => x).ToArray();
+        public IReadOnlyCollection<string> TrustedOutboundDomains
+        {
+            get
+            {
+                lock (_domainLock)
+                {
+                    return _trustedOutboundDomains.OrderBy(x => x).ToArray();
+                }
+            }
+        }
 
         public static readonly HashSet<string> ExecutableWebExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -358,13 +390,81 @@ namespace FruitShop.Services
         {
             if (string.IsNullOrWhiteSpace(host)) return false;
             var normalized = host.Trim().TrimEnd('.').ToLowerInvariant();
-            if (_trustedOutboundDomains.Contains(normalized))
+            lock (_domainLock)
             {
-                return true;
+                if (_trustedOutboundDomains.Contains(normalized))
+                {
+                    return true;
+                }
+
+                return _trustedOutboundDomains.Any(allowed =>
+                    normalized.EndsWith("." + allowed, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
+        public (bool Success, string Message) AddTrustedDomain(string? rawDomain)
+        {
+            var domain = NormalizeDomainInput(rawDomain);
+            if (string.IsNullOrWhiteSpace(domain))
+            {
+                return (false, "Vui lòng nhập tên miền hợp lệ (ví dụ: cdn.example.com).");
             }
 
-            return _trustedOutboundDomains.Any(allowed =>
-                normalized.EndsWith("." + allowed, StringComparison.OrdinalIgnoreCase));
+            if (IPAddress.TryParse(domain, out _) || IsInternalOrMetadataHost(domain))
+            {
+                return (false, $"Từ chối thêm '{domain}': không cho phép đưa IP nội bộ, localhost hoặc địa chỉ metadata vào Allowlist.");
+            }
+
+            if (!ValidDomainRegex.IsMatch(domain))
+            {
+                return (false, $"Tên miền '{domain}' không đúng định dạng hợp lệ.");
+            }
+
+            List<string> snapshot;
+            lock (_domainLock)
+            {
+                if (!_trustedOutboundDomains.Add(domain))
+                {
+                    return (false, $"Tên miền '{domain}' đã có trong danh sách tin cậy.");
+                }
+                snapshot = _trustedOutboundDomains.OrderBy(x => x).ToList();
+            }
+
+            _auditStore.SaveTrustedDomains(snapshot);
+            return (true, $"Đã thêm tên miền '{domain}' vào Allowlist.");
+        }
+
+        public (bool Success, string Message) RemoveTrustedDomain(string? rawDomain)
+        {
+            var domain = NormalizeDomainInput(rawDomain);
+            if (string.IsNullOrWhiteSpace(domain))
+            {
+                return (false, "Tên miền cần xóa không hợp lệ.");
+            }
+
+            List<string> snapshot;
+            lock (_domainLock)
+            {
+                if (!_trustedOutboundDomains.Remove(domain))
+                {
+                    return (false, $"Tên miền '{domain}' không tồn tại trong danh sách.");
+                }
+                snapshot = _trustedOutboundDomains.OrderBy(x => x).ToList();
+            }
+
+            _auditStore.SaveTrustedDomains(snapshot);
+            return (true, $"Đã xóa tên miền '{domain}' khỏi Allowlist.");
+        }
+
+        private static string NormalizeDomainInput(string? rawDomain)
+        {
+            if (string.IsNullOrWhiteSpace(rawDomain)) return string.Empty;
+            var trimmed = rawDomain.Trim();
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
+            {
+                trimmed = uri.Host;
+            }
+            return trimmed.Trim().TrimEnd('.').ToLowerInvariant();
         }
 
         public static bool IsInternalOrMetadataHost(string? host)
@@ -428,7 +528,7 @@ namespace FruitShop.Services
             string matchedRule,
             string category = "RFI")
         {
-            _recentEvents.Enqueue(new RfiBlockedEvent(
+            var ev = new RfiBlockedEvent(
                 DateTime.UtcNow,
                 string.IsNullOrWhiteSpace(ip) ? "unknown" : ip,
                 method,
@@ -436,11 +536,14 @@ namespace FruitShop.Services
                 Truncate(parameterName, 60),
                 Truncate(rawPayload, 160),
                 matchedRule,
-                category));
+                category);
 
+            _recentEvents.Enqueue(ev);
             while (_recentEvents.Count > MaxAuditEntries && _recentEvents.TryDequeue(out _))
             {
             }
+
+            _auditStore.SaveRfiEvent(ev);
         }
 
         public IReadOnlyList<RfiBlockedEvent> GetRecentBlockedEvents()

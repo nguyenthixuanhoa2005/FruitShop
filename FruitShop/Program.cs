@@ -208,6 +208,8 @@ using (var scope = app.Services.CreateScope())
                     CREATE INDEX idx_user_files_order ON dbo.user_files(order_id);
                 END";
             cmd.ExecuteNonQuery();
+
+            FruitShop.Services.SecurityAuditStore.EnsureSchema(rawConn);
         }
     }
     catch

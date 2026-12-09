@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace FruitShop.Services
 {
@@ -29,6 +31,16 @@ namespace FruitShop.Services
     {
         private const int MaxAuditEntries = 100;
         private readonly ConcurrentQueue<LfiBlockedEvent> _recentEvents = new();
+        private readonly SecurityAuditStore _auditStore;
+
+        public PathSecurityService(IConfiguration? configuration = null, IHostEnvironment? env = null)
+        {
+            _auditStore = new SecurityAuditStore(configuration, env?.ContentRootPath);
+            foreach (var ev in _auditStore.LoadLfiEvents(MaxAuditEntries))
+            {
+                _recentEvents.Enqueue(ev);
+            }
+        }
 
         public static readonly HashSet<string> BlockedStaticExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -215,18 +227,21 @@ namespace FruitShop.Services
 
         public void RecordBlockedAttempt(string ip, string method, string path, string parameterName, string rawPayload, string rule)
         {
-            _recentEvents.Enqueue(new LfiBlockedEvent(
+            var ev = new LfiBlockedEvent(
                 DateTime.UtcNow,
                 ip,
                 method,
                 Truncate(path, 160),
                 Truncate(parameterName, 60),
                 Truncate(rawPayload, 160),
-                rule));
+                rule);
 
+            _recentEvents.Enqueue(ev);
             while (_recentEvents.Count > MaxAuditEntries && _recentEvents.TryDequeue(out _))
             {
             }
+
+            _auditStore.SaveLfiEvent(ev);
         }
 
         public IReadOnlyList<LfiBlockedEvent> GetRecentBlockedEvents()

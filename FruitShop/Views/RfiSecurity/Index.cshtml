@@ -59,12 +59,23 @@
         <div class="col-md-4">
             <div class="rfi-card rounded-4 p-3 shadow-sm h-100">
                 <div class="small rfi-muted text-uppercase fw-semibold mb-1">Tên miền Outbound tin cậy (Allowlist)</div>
-                <div class="d-flex flex-wrap gap-1 mt-1">
+                <div class="d-flex flex-wrap gap-1 mt-1 mb-2" id="allowlist-badges">
                     @foreach (var d in trustedDomains)
                     {
-                        <span class="badge bg-success-subtle text-success border border-success">@d</span>
+                        <span class="badge bg-success-subtle text-success border border-success d-inline-flex align-items-center gap-1">
+                            <span>@d</span>
+                            <button type="button" class="btn-close btn-remove-domain" data-domain="@d" aria-label="Xóa @d" style="font-size: 0.55rem;"></button>
+                        </span>
                     }
                 </div>
+                <form id="form-add-domain" class="input-group input-group-sm">
+                    @Html.AntiForgeryToken()
+                    <input type="text" id="input-new-domain" name="domain" class="form-control" placeholder="Thêm tên miền (vd: cdn.example.com)" />
+                    <button type="submit" class="btn btn-outline-success">
+                        <i class="bi bi-plus-lg"></i> Thêm
+                    </button>
+                </form>
+                <div id="domain-feedback" class="small mt-1 d-none"></div>
             </div>
         </div>
     </div>
@@ -323,6 +334,94 @@
                 }
 
                 return await res.json();
+            }
+
+            const allowlistContainer = document.getElementById('allowlist-badges');
+            const domainFeedback = document.getElementById('domain-feedback');
+            const addDomainForm = document.getElementById('form-add-domain');
+
+            function renderAllowlist(domains) {
+                if (!allowlistContainer) return;
+                allowlistContainer.innerHTML = '';
+                if (!domains || domains.length === 0) {
+                    const empty = document.createElement('span');
+                    empty.className = 'small rfi-muted fst-italic';
+                    empty.textContent = 'Chưa có tên miền nào trong Allowlist (mọi Outbound URL đều bị chặn).';
+                    allowlistContainer.appendChild(empty);
+                    return;
+                }
+                domains.forEach(d => {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge bg-success-subtle text-success border border-success d-inline-flex align-items-center gap-1';
+                    const txt = document.createElement('span');
+                    txt.textContent = d;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn-close btn-remove-domain';
+                    btn.dataset.domain = d;
+                    btn.setAttribute('aria-label', 'Xóa ' + d);
+                    btn.style.fontSize = '0.55rem';
+                    badge.appendChild(txt);
+                    badge.appendChild(btn);
+                    allowlistContainer.appendChild(badge);
+                });
+            }
+
+            function showDomainFeedback(success, msg) {
+                if (!domainFeedback) return;
+                domainFeedback.className = 'small mt-1 ' + (success ? 'text-success' : 'text-danger');
+                domainFeedback.textContent = msg;
+            }
+
+            if (addDomainForm) {
+                addDomainForm.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    try {
+                        const data = await postFormJson('/RfiSecurity/AddTrustedDomain', this, domainFeedback);
+                        if (!data) return;
+                        showDomainFeedback(data.success, data.message);
+                        if (data.success) {
+                            document.getElementById('input-new-domain').value = '';
+                        }
+                        if (Array.isArray(data.domains)) {
+                            renderAllowlist(data.domains);
+                        }
+                    } catch (err) {
+                        showDomainFeedback(false, 'Lỗi thêm tên miền: ' + (err?.message || err));
+                    }
+                });
+            }
+
+            if (allowlistContainer) {
+                allowlistContainer.addEventListener('click', async function (e) {
+                    const btn = e.target.closest('.btn-remove-domain');
+                    if (!btn) return;
+                    const domain = btn.dataset.domain;
+                    if (!domain) return;
+
+                    const fd = new FormData();
+                    fd.append('domain', domain);
+                    fd.append('__RequestVerificationToken', getAntiForgeryToken(addDomainForm));
+
+                    try {
+                        const res = await fetch('/RfiSecurity/RemoveTrustedDomain', {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'RequestVerificationToken': getAntiForgeryToken(addDomainForm)
+                            },
+                            body: fd
+                        });
+                        const data = await res.json();
+                        showDomainFeedback(data.success, data.message);
+                        if (Array.isArray(data.domains)) {
+                            renderAllowlist(data.domains);
+                        }
+                    } catch (err) {
+                        showDomainFeedback(false, 'Lỗi xóa tên miền: ' + (err?.message || err));
+                    }
+                });
             }
 
             document.getElementById('form-test-url').addEventListener('submit', async function (e) {
