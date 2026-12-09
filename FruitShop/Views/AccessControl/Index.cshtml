@@ -153,10 +153,15 @@
                                 @foreach (var r in roles)
                                 {
                                     bool hasPerm = matrix.TryGetValue(r.Id, out var set) && set.Contains(p.Code);
+                                    bool allowedForRole = RbacAuthorizationService.IsPermissionAllowedForRole(r.Id, p.Code);
                                     <td class="text-center">
                                         @if (r.Id == 1)
                                         {
                                             <span class="badge bg-success"><i class="bi bi-check-lg"></i></span>
+                                        }
+                                        else if (!allowedForRole)
+                                        {
+                                            <span class="badge bg-light text-secondary border" title="Bị khóa theo Least Privilege: vai trò @r.Name không được phép nhận quyền này"><i class="bi bi-lock-fill"></i></span>
                                         }
                                         else if (isSuperAdmin)
                                         {

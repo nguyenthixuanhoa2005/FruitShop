@@ -70,7 +70,7 @@ namespace FruitShop.Middleware
 
             var module = ResolveModule(path);
             var action = statusCode == 403
-                ? "ACCESS_DENIED"
+                ? (path.StartsWith("/Home/Login", StringComparison.OrdinalIgnoreCase) ? "LOGIN_BLOCKED_403" : "ACCESS_DENIED")
                 : $"{method}_{module.ToUpperInvariant()}";
 
             var detail = $"{method} {path} -> HTTP {statusCode}";

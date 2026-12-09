@@ -25,7 +25,8 @@ namespace FruitShop.Middleware
         {
             "/RfiSecurity/TestOutboundUrl",
             "/RfiSecurity/TestUploadScan",
-            "/RfiSecurity/RunSandbox"
+            "/RfiSecurity/RunSandbox",
+            "/SiemSecurity/IngestRawLogs"
         };
 
         private static readonly HashSet<string> PasswordAndTokenFields = new(StringComparer.OrdinalIgnoreCase)

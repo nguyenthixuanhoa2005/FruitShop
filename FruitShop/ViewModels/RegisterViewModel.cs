@@ -7,7 +7,7 @@ namespace FruitShop.ViewModels
     {
         [Required(ErrorMessage = "Họ và tên không được để trống")]
         [StringLength(100, MinimumLength = 2, ErrorMessage = "Họ và tên phải từ 2 đến 100 ký tự")]
-        [RegularExpression(@"^[\p{L}\p{M}\p{N}\s.'-]+$", ErrorMessage = "Họ và tên không được chứa ký tự đặc biệt hoặc mã HTML")]
+        [RegularExpression(@"^[a-zA-Z0-9\u00C0-\u024F\u1E00-\u1EFF\u0300-\u036F\s.'-]+$", ErrorMessage = "Họ và tên không được chứa ký tự đặc biệt hoặc mã HTML")]
         [NoXss]
         public string FullName { get; set; }
 

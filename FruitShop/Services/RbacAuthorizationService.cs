@@ -239,8 +239,27 @@ namespace FruitShop.Services
                 foreach (var code in fallback) result.Add(code);
             }
 
+            // Chỉ giữ các quyền hợp lệ với vai trò theo Least Privilege
+            result.RemoveWhere(code => !IsPermissionAllowedForRole(roleId.Value, code));
+
             _cache.Set(cacheKey, result, TimeSpan.FromMinutes(2));
             return result;
+        }
+
+        public static bool IsPermissionAllowedForRole(byte roleId, string permissionCode)
+        {
+            if (roleId == 1) return true;
+            if (roleId == 3)
+            {
+                return string.Equals(permissionCode, Permissions.CatalogPublic, StringComparison.OrdinalIgnoreCase);
+            }
+            if (roleId == 2)
+            {
+                return string.Equals(permissionCode, Permissions.CatalogPublic, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(permissionCode, Permissions.OrderOwn, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(permissionCode, Permissions.ProfileOwn, StringComparison.OrdinalIgnoreCase);
+            }
+            return IsPrivilegedRole(roleId);
         }
 
         public bool HasPermission(byte? roleId, string? permissionCode)
@@ -301,6 +320,9 @@ namespace FruitShop.Services
         {
             if (roleId == 1)
                 return (false, "Không thể thu hồi quyền của SuperAdmin (RoleId = 1) để tránh khóa quản trị.");
+
+            if (grant && !IsPermissionAllowedForRole(roleId, permissionCode))
+                return (false, $"Không thể cấp quyền '{permissionCode}' cho vai trò '{GetRoleDisplayName(roleId)}' theo nguyên tắc Least Privilege.");
 
             if (string.IsNullOrWhiteSpace(_connectionString))
                 return (false, "Không có kết nối CSDL.");

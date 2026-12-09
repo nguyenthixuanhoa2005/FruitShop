@@ -193,6 +193,13 @@ namespace FruitShop.Services
                 return true;
             }
 
+            // Cho phép source-map hợp lệ của trình duyệt (.js.map, .css.map)
+            if (lastSegment.EndsWith(".js.map", StringComparison.OrdinalIgnoreCase) ||
+                lastSegment.EndsWith(".css.map", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
             // Chặn tệp có phần mở rộng kép giả mạo trong thư mục Upload hoặc static (ví dụ: shell.aspx.jpg)
             if (HasDisguisedExecutableDoubleExtension(lastSegment, out var hiddenExt))
             {

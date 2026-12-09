@@ -64,6 +64,12 @@ builder.Services.AddSingleton<FruitShop.Services.SecureFileStorageService>();
 builder.Services.AddSingleton<FruitShop.Interfaces.ISearchService, FruitShop.Services.MeiliSearchService>();
 builder.Services.AddSingleton<FruitShop.Services.RbacAuthorizationService>();
 builder.Services.AddSingleton<FruitShop.Services.ActivityAuditService>();
+builder.Services.AddSingleton<FruitShop.Services.TurnstileService>();
+builder.Services.AddSingleton<FruitShop.Services.DdosGeoSecurityService>();
+builder.Services.AddSingleton<FruitShop.Services.BackupRecoveryService>();
+builder.Services.AddSingleton<FruitShop.Services.SiemCorrelationService>();
+builder.Services.AddHostedService<FruitShop.Services.BackupSchedulerHostedService>();
+builder.Services.AddHostedService<FruitShop.Services.SiemBackgroundMonitorService>();
 builder.Services.AddScoped<FruitShop.Services.AccessReviewService>();
 builder.Services.AddScoped<FruitShop.Services.MeiliSearchSyncService>();
 builder.Services.AddScoped<FruitShop.Services.PasswordPolicyService>();
@@ -209,12 +215,12 @@ app.Use(async (ctx, next) =>
     headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
     headers["Content-Security-Policy"] =
         "default-src 'self'; " +
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://static.cloudflareinsights.com; " +
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://static.cloudflareinsights.com https://challenges.cloudflare.com; " +
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
         "font-src 'self' data: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.gstatic.com; " +
         "img-src 'self' data: blob: https://res.cloudinary.com https://qr.sepay.vn https://images.unsplash.com https://placehold.co https://ui-avatars.com https://via.placeholder.com; " +
-        "frame-src 'self' https://www.google.com https://maps.google.com; " +
-        "connect-src 'self' http://127.0.0.1:8000 https://nguyenthixuanhoa.id.vn https://cdn.jsdelivr.net https://cloudflareinsights.com; " +
+        "frame-src 'self' https://www.google.com https://maps.google.com https://challenges.cloudflare.com; " +
+        "connect-src 'self' http://127.0.0.1:8000 https://nguyenthixuanhoa.id.vn https://cdn.jsdelivr.net https://cloudflareinsights.com https://challenges.cloudflare.com; " +
         "object-src 'none'; " +
         "base-uri 'self'; " +
         "form-action 'self'; " +
@@ -228,6 +234,9 @@ app.UseCookiePolicy(new CookiePolicyOptions
     Secure = CookieSecurePolicy.None,
     MinimumSameSitePolicy = SameSiteMode.Lax
 });
+
+// Tầng middleware Anti-DDoS, Geo-Blocking (chỉ cho phép IP Việt Nam) và tối ưu CDN Cache (Chương 12)
+app.UseMiddleware<FruitShop.Middleware.DdosProtectionMiddleware>();
 
 // Tầng middleware phòng chống RFI (Remote File Inclusion), nạp/thực thi mã từ bên ngoài & webshell upload
 app.UseMiddleware<FruitShop.Middleware.RfiProtectionMiddleware>();

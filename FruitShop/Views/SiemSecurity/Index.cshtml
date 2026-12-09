@@ -1,0 +1,410 @@
+@using FruitShop.Services
+@{
+    ViewData["Title"] = "SIEM Tập trung Log, Audit Bảo mật & Văn hóa Bảo mật (Chương 14)";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    string activeTab = ViewBag.ActiveTab?.ToString() ?? "siem";
+    var unifiedLogs = ViewBag.UnifiedLogs as List<UnifiedSiemLogEntry> ?? new List<UnifiedSiemLogEntry>();
+    var alerts = ViewBag.Alerts as List<SiemAlertRecord> ?? new List<SiemAlertRecord>();
+    var audits = ViewBag.Audits as List<SecurityAuditReportRecord> ?? new List<SecurityAuditReportRecord>();
+    var trainings = ViewBag.Trainings as List<SecurityTrainingRecord> ?? new List<SecurityTrainingRecord>();
+    var postureChecks = ViewBag.PostureChecks as List<SecurityPostureCheckItem> ?? new List<SecurityPostureCheckItem>();
+    var activeBans = ViewBag.ActiveBans as IReadOnlyList<IpBanRecord> ?? Array.Empty<IpBanRecord>();
+    int postureScore = ViewBag.PostureScore is int ps ? ps : 100;
+
+    int confirmedAttacks = alerts.Count(a => a.IsConfirmedAttack);
+    int autoBlockedCount = alerts.Count(a => a.AutoActionTaken.StartsWith("AutoBlocked", StringComparison.OrdinalIgnoreCase));
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="bi bi-radar text-primary me-2"></i>SIEM Giám sát Log, Audit Định kỳ &amp; Văn hóa Bảo mật</h2>
+            <p class="text-muted mb-0">Tập trung &amp; phân tích log từ toàn bộ hệ thống, đánh giá tấn công để tự động chặn (SOAR), quản lý Audit/Pentest bên thứ ba và đào tạo nhận thức bảo mật.</p>
+        </div>
+        <form asp-action="RunSiemScan" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="autoBlock" value="true" />
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-cpu-fill me-1"></i>Chạy SIEM Quét Log &amp; Tự động Chặn
+            </button>
+        </form>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["DangerAlert"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-shield-fill-exclamation me-2"></i><strong>SIEM SOAR Auto-Block:</strong> @TempData["DangerAlert"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning alert-dismissible fade show">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-primary">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Log tập trung SIEM (5 kênh)</div>
+                    <div class="fs-3 fw-bold text-primary">@unifiedLogs.Count</div>
+                    <div class="small text-muted">Activity + Login + LFI + RFI + DDoS/Geo</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-danger">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Cảnh báo SIEM / Tấn công thật</div>
+                    <div class="fs-3 fw-bold text-danger">@alerts.Count / @confirmedAttacks</div>
+                    <div class="small text-muted">Tự động chặn (SOAR): @autoBlockedCount lượt</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-success">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Điểm Audit Bảo mật Tự động</div>
+                    <div class="fs-3 fw-bold text-success">@postureScore / 100</div>
+                    <div class="small text-muted">Báo cáo Pentest/Audit: @audits.Count</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-info">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Đào tạo Văn hóa Bảo mật</div>
+                    <div class="fs-3 fw-bold text-info">@trainings.Count khóa</div>
+                    <div class="small text-muted">IP đang bị SIEM/Admin khóa: @activeBans.Count</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "siem" ? "active fw-bold" : "")" href="?tab=siem">
+                <i class="bi bi-shield-shaded me-1"></i>SIEM Phân tích Log &amp; Tự động Chặn
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "audit" ? "active fw-bold" : "")" href="?tab=audit">
+                <i class="bi bi-clipboard2-check me-1"></i>Audit Bảo mật &amp; Pentest Định kỳ
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(activeTab == "culture" ? "active fw-bold" : "")" href="?tab=culture">
+                <i class="bi bi-mortarboard me-1"></i>Văn hóa Bảo mật (IT &amp; End-User)
+            </a>
+        </li>
+    </ul>
+
+    @if (activeTab == "siem")
+    {
+        <!-- Raw Log Ingestion + Attack Classification + Auto-Block -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-terminal-fill me-2 text-danger"></i>Đọc Log Thô, Đánh giá Tấn công &amp; Tự động Chặn (Cơ bản &amp; Nâng cao)</h5>
+                <span class="badge bg-dark">Threat Score &ge; 75 &rarr; Auto-Ban IP 24h + Tạo Sự cố</span>
+            </div>
+            <div class="card-body">
+                <form asp-action="IngestRawLogs" method="post" class="row g-3" id="siemRawLogForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="rawLogsBase64" id="rawLogsBase64Input" />
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Dán luồng log hệ thống / Web / Firewall cần SIEM đọc &amp; đánh giá:</label>
+                        <textarea id="rawLogsTextarea" rows="4" class="form-control font-monospace small">2026-12-09 16:48:01 WARN 185.220.101.45 POST /Home/Login HTTP 401 Failed password admin@fruitshop.com
+2026-12-09 16:48:03 ERROR 185.220.101.45 GET /Files/Download?name=../../appsettings.json HTTP 403
+2026-12-09 16:48:05 CRIT 185.220.101.45 POST /AdminAddon/Upload payload=&lt;?php eval($_POST['cmd']); ?&gt; HTTP 403</textarea>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-center">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="autoBlock" value="true" id="chkSiemAutoBlock" checked />
+                            <label class="form-check-label fw-semibold text-danger" for="chkSiemAutoBlock">Chế độ Nâng cao: Tự động Ban IP &amp; tạo Sự cố nếu xác nhận tấn công</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6 text-md-end">
+                        <button type="submit" class="btn btn-danger btn-sm">
+                            <i class="bi bi-lightning-charge-fill me-1"></i>Phân tích Log &amp; Tự động Xử lý
+                        </button>
+                    </div>
+                </form>
+                <script>
+                    document.getElementById('siemRawLogForm')?.addEventListener('submit', function () {
+                        var raw = document.getElementById('rawLogsTextarea')?.value || '';
+                        document.getElementById('rawLogsBase64Input').value = btoa(unescape(encodeURIComponent(raw)));
+                    });
+                </script>
+            </div>
+        </div>
+
+        <!-- SIEM Alerts Table -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-bell-fill me-2 text-danger"></i>Cảnh báo SIEM &amp; Kết quả Đánh giá Tấn công</h5>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Thời gian (UTC+7)</th>
+                            <th>IP Nguồn</th>
+                            <th>Loại Đe dọa</th>
+                            <th>Điểm Rủi ro</th>
+                            <th>Kết luận</th>
+                            <th>Hành động Tự động</th>
+                            <th>Chi tiết Phân tích</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (alerts.Count == 0)
+                        {
+                            <tr><td colspan="7" class="text-center py-4 text-muted">Chưa có cảnh báo SIEM nào. Nhấn "Chạy SIEM Quét Log" hoặc nạp luồng log ở trên.</td></tr>
+                        }
+                        @foreach (var a in alerts)
+                        {
+                            <tr class="@(a.IsConfirmedAttack ? "table-danger" : "table-warning")">
+                                <td class="text-nowrap">@a.TimestampUtc.AddHours(7).ToString("dd/MM HH:mm:ss")</td>
+                                <td><code>@a.ClientIp</code></td>
+                                <td><code>@a.ThreatCategory</code><div class="text-muted" style="font-size:0.72rem;">@a.SourceChannel</div></td>
+                                <td><span class="badge @(a.RiskScore >= 75 ? "bg-danger" : "bg-warning text-dark")">@a.RiskScore / 100 (@a.Severity)</span></td>
+                                <td>
+                                    @if (a.IsConfirmedAttack)
+                                    {
+                                        <span class="badge bg-danger">Xác nhận Tấn công</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Cảnh báo Nghi vấn</span>
+                                    }
+                                </td>
+                                <td><span class="badge @(a.AutoActionTaken.StartsWith("AutoBlocked") ? "bg-dark" : "bg-secondary")">@a.AutoActionTaken</span></td>
+                                <td style="max-width:340px;">@a.Summary</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Unified Log Stream -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-collection-fill me-2 text-primary"></i>Dòng Log Tập trung (Unified SIEM Log Stream)</h5>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Thời gian (UTC+7)</th>
+                            <th>Kênh Log</th>
+                            <th>Client IP</th>
+                            <th>Tác nhân</th>
+                            <th>Sự kiện</th>
+                            <th>Mức độ</th>
+                            <th>Chi tiết</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in unifiedLogs.Take(40))
+                        {
+                            <tr>
+                                <td class="text-nowrap">@l.TimestampUtc.AddHours(7).ToString("dd/MM HH:mm:ss")</td>
+                                <td><span class="badge bg-secondary-subtle text-dark">@l.SourceChannel</span></td>
+                                <td><code>@l.ClientIp</code></td>
+                                <td>@l.Actor</td>
+                                <td><code>@l.EventType</code></td>
+                                <td><span class="badge @(l.Severity is "Critical" or "High" ? "bg-danger" : l.Severity == "Medium" ? "bg-warning text-dark" : "bg-info text-dark")">@l.Severity</span></td>
+                                <td class="text-break" style="max-width:340px;">@l.Detail</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else if (activeTab == "audit")
+    {
+        <!-- Automated Live Security Posture Assessment -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-check2-square me-2 text-success"></i>Đánh giá Cấu hình Bảo mật Tự động (Live Security Assessment: @postureScore/100)</h5>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Hạng mục Kiểm tra</th>
+                            <th>Phạm vi</th>
+                            <th>Trạng thái</th>
+                            <th>Chi tiết Đánh giá</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in postureChecks)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@c.ControlName</td>
+                                <td><span class="badge bg-primary-subtle text-primary">@c.ChapterRef</span></td>
+                                <td><span class="badge @(c.Passed ? "bg-success" : "bg-danger")">@(c.Passed ? "Đạt chuẩn" : "Cần khắc phục")</span></td>
+                                <td>@c.Detail</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Third-Party Pentest & Audit Records -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-journal-check me-2 text-primary"></i>Lịch sử Audit Bảo mật &amp; Kiểm thử Xâm nhập (Pentest Bên thứ 3)</h5>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã Audit</th>
+                            <th>Loại Đánh giá</th>
+                            <th>Đơn vị Thực hiện</th>
+                            <th>Phạm vi</th>
+                            <th>Phát hiện (C/H/M/L)</th>
+                            <th>Điểm</th>
+                            <th>Trạng thái</th>
+                            <th>Kết luận</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var au in audits)
+                        {
+                            <tr>
+                                <td><code>@au.AuditCode</code></td>
+                                <td class="fw-semibold">@au.AuditType</td>
+                                <td>@au.AuditorOrg</td>
+                                <td style="max-width:220px;">@au.Scope</td>
+                                <td><span class="badge bg-light text-dark">@au.FindingsCritical / @au.FindingsHigh / @au.FindingsMedium / @au.FindingsLow</span></td>
+                                <td><span class="badge bg-success">@au.OverallScore / 100</span></td>
+                                <td><span class="badge bg-info text-dark">@au.Status</span></td>
+                                <td style="max-width:260px;">@au.SummaryReport</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold">Ghi nhận Đợt Audit / Pentest Bên thứ 3 mới</h6></div>
+            <div class="card-body">
+                <form asp-action="AddAuditReport" method="post" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-3">
+                        <input type="text" name="auditType" class="form-control form-control-sm" value="Penetration Testing (Bên thứ 3)" required />
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="auditorOrg" class="form-control form-control-sm" placeholder="Đơn vị kiểm thử (VD: CyStack / VietCyberSec)" required />
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="scope" class="form-control form-control-sm" placeholder="Phạm vi kiểm thử (API, RBAC, DDoS...)" required />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" name="overallScore" class="form-control form-control-sm" value="96" min="0" max="100" />
+                    </div>
+                    <div class="col-md-10">
+                        <input type="text" name="summaryReport" class="form-control form-control-sm" placeholder="Tóm tắt kết quả phát hiện & khắc phục..." required />
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Lưu Báo cáo</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Security Culture & Awareness -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-people-fill me-2 text-info"></i>Chương trình Đào tạo &amp; Văn hóa Bảo mật (Đội ngũ IT &amp; Người dùng cuối)</h5>
+                <a href="/Home/SecurityPolicy" target="_blank" class="btn btn-sm btn-outline-success">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>Xem Cổng Chính sách An toàn cho Khách hàng
+                </a>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã Khóa</th>
+                            <th>Tên Chương trình / Chia sẻ kiến thức</th>
+                            <th>Đối tượng</th>
+                            <th>Chủ đề</th>
+                            <th>Số người tham gia</th>
+                            <th>Hoàn thành</th>
+                            <th>Trạng thái</th>
+                            <th>Nội dung Chính</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in trainings)
+                        {
+                            <tr>
+                                <td><code>@t.CourseCode</code></td>
+                                <td class="fw-semibold">@t.Title</td>
+                                <td><span class="badge bg-primary-subtle text-primary">@t.TargetAudience</span></td>
+                                <td>@t.Topic</td>
+                                <td>@t.ParticipantsCount</td>
+                                <td><span class="badge bg-success">@t.CompletionRate%</span></td>
+                                <td><span class="badge bg-info text-dark">@t.Status</span></td>
+                                <td style="max-width:280px;">@t.MaterialSummary</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold">Tổ chức Buổi Đào tạo / Chia sẻ Kiến thức Bảo mật mới</h6></div>
+            <div class="card-body">
+                <form asp-action="AddTraining" method="post" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-4">
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Tên buổi đào tạo / Workshop" required />
+                    </div>
+                    <div class="col-md-3">
+                        <select name="targetAudience" class="form-select form-select-sm">
+                            <option value="Đội ngũ IT & Developer">Đội ngũ IT &amp; Developer</option>
+                            <option value="Quản trị viên & Nhân viên vận hành">Quản trị viên &amp; Nhân viên vận hành</option>
+                            <option value="Người dùng cuối / Khách hàng">Người dùng cuối / Khách hàng</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="topic" class="form-control form-control-sm" placeholder="Chủ đề (Phishing, OWASP, 2FA...)" required />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" name="participantsCount" class="form-control form-control-sm" value="25" min="1" />
+                    </div>
+                    <div class="col-md-10">
+                        <input type="text" name="materialSummary" class="form-control form-control-sm" placeholder="Tóm tắt tài liệu chia sẻ & quy định thực hành..." required />
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-info text-white btn-sm w-100">Tạo Khóa học</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+</div>

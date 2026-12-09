@@ -161,7 +161,10 @@
                                   ViewContext.RouteData.Values["Controller"]?.ToString() == "Files" ||
                                   ViewContext.RouteData.Values["Controller"]?.ToString() == "RfiSecurity" ||
                                   ViewContext.RouteData.Values["Controller"]?.ToString() == "LoginSecurity" ||
-                                  ViewContext.RouteData.Values["Controller"]?.ToString() == "AccessControl";
+                                  ViewContext.RouteData.Values["Controller"]?.ToString() == "AccessControl" ||
+                                  ViewContext.RouteData.Values["Controller"]?.ToString() == "DdosSecurity" ||
+                                  ViewContext.RouteData.Values["Controller"]?.ToString() == "BackupRecovery" ||
+                                  ViewContext.RouteData.Values["Controller"]?.ToString() == "SiemSecurity";
             <div class="menu-item has-submenu @(isSecActive ? "active open" : "")">
                 <i class="bi bi-shield-lock"></i>
                 <span class="menu-text">Bảo mật</span>
@@ -194,6 +197,21 @@
                    asp-controller="LoginSecurity" asp-action="Index">
                     <i class="bi bi-person-lock"></i>
                     <span class="menu-text">Đăng nhập &amp; Ban IP</span>
+                </a>
+                <a class="menu-item @(ViewContext.RouteData.Values["Controller"]?.ToString() == "DdosSecurity" ? "active" : "")" 
+                   asp-controller="DdosSecurity" asp-action="Index">
+                    <i class="bi bi-cloud-check"></i>
+                    <span class="menu-text">Chống DDoS, CDN &amp; Geo-IP</span>
+                </a>
+                <a class="menu-item @(ViewContext.RouteData.Values["Controller"]?.ToString() == "BackupRecovery" ? "active" : "")" 
+                   asp-controller="BackupRecovery" asp-action="Index">
+                    <i class="bi bi-hdd-rack"></i>
+                    <span class="menu-text">Sao lưu &amp; Phục hồi (DR)</span>
+                </a>
+                <a class="menu-item @(ViewContext.RouteData.Values["Controller"]?.ToString() == "SiemSecurity" ? "active" : "")" 
+                   asp-controller="SiemSecurity" asp-action="Index">
+                    <i class="bi bi-radar"></i>
+                    <span class="menu-text">SIEM, Audit &amp; Văn hóa BM</span>
                 </a>
                 }
                 @if (CanAccess(FruitShop.Services.Permissions.AuditView))

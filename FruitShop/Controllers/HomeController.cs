@@ -20,6 +20,7 @@ namespace FruitShop.Controllers
         private readonly TotpService _totpService;
         private readonly SensitiveDataService _sensitiveData;
         private readonly AuthTokenService _authTokenService;
+        private readonly TurnstileService _turnstileService;
         private readonly ILogger<HomeController> _logger;
 
         public HomeController(
@@ -30,6 +31,7 @@ namespace FruitShop.Controllers
             TotpService totpService,
             SensitiveDataService sensitiveData,
             AuthTokenService authTokenService,
+            TurnstileService turnstileService,
             ILogger<HomeController> logger)
         {
             _context = context;
@@ -39,6 +41,7 @@ namespace FruitShop.Controllers
             _totpService = totpService;
             _sensitiveData = sensitiveData;
             _authTokenService = authTokenService;
+            _turnstileService = turnstileService;
             _logger = logger;
         }
 
@@ -154,6 +157,14 @@ namespace FruitShop.Controllers
                 _ipBanService.RecordLoginEvent("IpBannedAttempt", model.Email, ip, ua, $"Từ chối đăng nhập vì IP đang bị chặn ({activeBan.Reason}).");
                 Response.StatusCode = 403;
                 model.ErrorMessage = BuildIpBanMessage(activeBan);
+                return View(model);
+            }
+
+            var (captchaOk, captchaError) = await _turnstileService.VerifyAsync(
+                Request.Form["cf-turnstile-response"].ToString(), ip);
+            if (!captchaOk)
+            {
+                model.ErrorMessage = captchaError;
                 return View(model);
             }
 
@@ -418,6 +429,15 @@ namespace FruitShop.Controllers
                 return View(model);
             }
 
+            var regIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            var (regCaptchaOk, regCaptchaError) = await _turnstileService.VerifyAsync(
+                Request.Form["cf-turnstile-response"].ToString(), regIp);
+            if (!regCaptchaOk)
+            {
+                model.ErrorMessage = regCaptchaError;
+                return View(model);
+            }
+
             if (!_passwordPolicy.ValidateStrength(model.Password, out var passwordError))
             {
                 ModelState.AddModelError(nameof(model.Password), passwordError);
@@ -481,6 +501,15 @@ namespace FruitShop.Controllers
             if (string.IsNullOrEmpty(Email))
             {
                 ViewBag.Error = "Vui lòng nhập Email";
+                return View();
+            }
+
+            var forgotIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            var (forgotCaptchaOk, forgotCaptchaError) = await _turnstileService.VerifyAsync(
+                Request.Form["cf-turnstile-response"].ToString(), forgotIp);
+            if (!forgotCaptchaOk)
+            {
+                ViewBag.Error = forgotCaptchaError;
                 return View();
             }
 

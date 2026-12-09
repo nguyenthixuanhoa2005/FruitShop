@@ -1,4 +1,5 @@
 @model LoginViewModel
+@inject FruitShop.Services.TurnstileService TurnstileService
 
 @{
     ViewData["Title"] = "Đăng nhập";
@@ -76,6 +77,11 @@
                 </div>
             </div>
 
+            @if (TurnstileService.IsEnabled)
+            {
+                <div class="cf-turnstile mb-3" data-sitekey="@TurnstileService.SiteKey"></div>
+            }
+
             <button type="submit" class="btn btn-login w-100">Đăng Nhập</button>
 
             <div class="login-footer">
@@ -84,6 +90,11 @@
         </form>
     </div>
 </div>
+
+@if (TurnstileService.IsEnabled)
+{
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+}
 
 <style>
     .login-container {

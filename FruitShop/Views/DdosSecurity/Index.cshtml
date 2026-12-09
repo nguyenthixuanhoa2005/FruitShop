@@ -1,0 +1,234 @@
+@using FruitShop.Services
+@{
+    ViewData["Title"] = "Chống DDoS, CDN & Geo-Blocking Việt Nam (Chương 12)";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var policy = ViewBag.Policy as DdosPolicyConfig ?? new DdosPolicyConfig();
+    var stats = ViewBag.Stats as DdosSummaryStats ?? new DdosSummaryStats();
+    var events = ViewBag.Events as List<DdosGeoEventRecord> ?? new List<DdosGeoEventRecord>();
+    var currentGeo = ViewBag.CurrentGeo as GeoCheckResult ?? new GeoCheckResult();
+    string currentIp = ViewBag.CurrentIp?.ToString() ?? "127.0.0.1";
+    string filterEventType = ViewBag.FilterEventType?.ToString() ?? "";
+    string cfRay = ViewBag.CfRay?.ToString() ?? "";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="bi bi-cloud-check-fill text-primary me-2"></i>Phòng chống DDoS, CDN &amp; Geo-Blocking (Chỉ IP Việt Nam)</h2>
+            <p class="text-muted mb-0">Bảo vệ băng thông, phân phối nội dung qua CDN (Cloudflare / Vietnix / Cloudinary), giới hạn lưu lượng theo thời gian thực và chặn IP ngoài Việt Nam (VPN/Proxy nước ngoài).</p>
+        </div>
+        <div class="d-flex gap-2">
+            <span class="badge @(policy.Enabled ? "bg-success" : "bg-secondary") fs-6 px-3 py-2">
+                Anti-DDoS: @(policy.Enabled ? "ĐANG BẬT" : "TẮT")
+            </span>
+            <span class="badge @(policy.VietnamOnlyEnabled ? "bg-danger" : "bg-secondary") fs-6 px-3 py-2">
+                Geo-Policy: @(policy.VietnamOnlyEnabled ? "VN-ONLY" : "TOÀN CẦU")
+            </span>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["GeoTestError"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-shield-x me-2"></i>@TempData["GeoTestError"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["GeoTestSuccess"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            <i class="bi bi-shield-check me-2"></i>@TempData["GeoTestSuccess"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-primary">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">IP hiện tại &amp; Quốc gia</div>
+                    <div class="fs-5 fw-bold text-primary">@currentIp</div>
+                    <div class="small text-muted">@currentGeo.CountryName (@currentGeo.CountryCode)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-success">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Lưu lượng VN hợp lệ</div>
+                    <div class="fs-3 fw-bold text-success">@stats.AllowedVn</div>
+                    <div class="small text-muted">Tổng kiểm tra: @stats.TotalChecked</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-danger">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">IP Nước ngoài / VPN bị chặn</div>
+                    <div class="fs-3 fw-bold text-danger">@stats.BlockedGeo</div>
+                    <div class="small text-muted">HTTP 403 Geo-Blocking (VN-Only)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-warning">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold">Tấn công DDoS / Flood bị chặn</div>
+                    <div class="fs-3 fw-bold text-warning">@stats.BlockedDdos</div>
+                    <div class="small text-muted">Đang tạm khóa: @stats.ActiveTempBans IP</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <!-- Policy Config -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-sliders me-2 text-primary"></i>Cấu hình Anti-DDoS &amp; Geo-Blocking</h5>
+                </div>
+                <div class="card-body">
+                    <form asp-action="UpdatePolicy" method="post" class="row g-3">
+                        @Html.AntiForgeryToken()
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="enabled" value="true" id="chkEnabled" checked="@policy.Enabled" />
+                                <label class="form-check-label fw-semibold" for="chkEnabled">Bật Anti-DDoS</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="vietnamOnlyEnabled" value="true" id="chkVnOnly" checked="@policy.VietnamOnlyEnabled" />
+                                <label class="form-check-label fw-semibold text-danger" for="chkVnOnly">Chỉ IP Việt Nam</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="allowLoopback" value="true" id="chkLoopback" checked="@policy.AllowLoopback" />
+                                <label class="form-check-label fw-semibold" for="chkLoopback">Cho phép Localhost</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Ngưỡng req / phút / IP</label>
+                            <input type="number" name="rateLimitPerMinutePerIp" value="@policy.RateLimitPerMinutePerIp" class="form-control form-control-sm" min="10" max="5000" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Ngưỡng Burst / 10 giây</label>
+                            <input type="number" name="burstLimitPer10Seconds" value="@policy.BurstLimitPer10Seconds" class="form-control form-control-sm" min="5" max="1000" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Tự khóa Flood (phút)</label>
+                            <input type="number" name="autoBanMinutes" value="@policy.AutoBanMinutes" class="form-control form-control-sm" min="1" max="1440" />
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Lưu cấu hình bảo vệ</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- CDN + GeoIP/VPN Tester -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-globe-americas me-2 text-danger"></i>Kiểm thử Geo-Blocking / VPN &amp; Thông tin CDN</h5>
+                </div>
+                <div class="card-body">
+                    <div class="p-2 rounded bg-light border mb-3 small">
+                        <div><strong>CDN &amp; Anti-DDoS Stack:</strong> @policy.CdnProvider</div>
+                        <div><strong>Edge Headers:</strong> <code>CF-Connecting-IP</code>, <code>CF-IPCountry</code>, <code>CDN-Cache-Control: public, max-age=2592000</code></div>
+                        <div><strong>CF-Ray hiện tại:</strong> <code>@(string.IsNullOrEmpty(cfRay) ? "Direct Kestrel / Local Edge" : cfRay)</code></div>
+                    </div>
+
+                    <form asp-action="TestGeoIp" method="post" class="row g-2 align-items-end">
+                        @Html.AntiForgeryToken()
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">IP kiểm thử (VN hoặc VPN nước ngoài)</label>
+                            <input type="text" name="testIp" class="form-control form-control-sm" placeholder="VD: 8.8.8.8 (US) hoặc 14.161.10.1 (VN)" value="8.8.8.8" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Giả lập CF-IPCountry (tùy chọn)</label>
+                            <select name="simulatedCfCountry" class="form-select form-select-sm">
+                                <option value="">Tự tra cứu GeoIP / CIDR</option>
+                                <option value="US">US (United States - VPN)</option>
+                                <option value="SG">SG (Singapore - VPN)</option>
+                                <option value="JP">JP (Japan - VPN)</option>
+                                <option value="DE">DE (Germany - VPN)</option>
+                                <option value="VN">VN (Việt Nam)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-danger btn-sm w-100"><i class="bi bi-shield-exclamation me-1"></i>Kiểm tra IP</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Event Log Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0 fw-bold"><i class="bi bi-activity me-2 text-primary"></i>Nhật ký Chặn DDoS &amp; Geo-Blocking theo thời gian thực</h5>
+            <form method="get" class="d-flex gap-2">
+                <select name="eventType" class="form-select form-select-sm">
+                    <option value="">Tất cả sự kiện</option>
+                    <option value="GEO_BLOCK_FOREIGN_IP" selected="@(filterEventType == "GEO_BLOCK_FOREIGN_IP")">Chặn IP Nước ngoài / VPN (403)</option>
+                    <option value="DDOS_RATE_LIMIT" selected="@(filterEventType == "DDOS_RATE_LIMIT")">Vượt ngưỡng DDoS (429)</option>
+                    <option value="DDOS_AUTO_BAN" selected="@(filterEventType == "DDOS_AUTO_BAN")">Tự động khóa IP Flood</option>
+                    <option value="CONCURRENCY_LIMIT" selected="@(filterEventType == "CONCURRENCY_LIMIT")">Giới hạn kết nối đồng thời</option>
+                    <option value="GEO_ALLOW_VN" selected="@(filterEventType == "GEO_ALLOW_VN")">Kiểm tra IP Việt Nam hợp lệ</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">Lọc</button>
+            </form>
+        </div>
+        <div class="card-body table-responsive p-0">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Thời gian (UTC+7)</th>
+                        <th>Loại sự kiện</th>
+                        <th>Client IP</th>
+                        <th>Quốc gia</th>
+                        <th>Đường dẫn</th>
+                        <th>HTTP</th>
+                        <th>Chi tiết / Lý do</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (events.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center py-4 text-muted">Chưa có sự kiện chặn DDoS hoặc Geo-Blocking nào được ghi nhận.</td></tr>
+                    }
+                    @foreach (var ev in events)
+                    {
+                        var isAllow = ev.EventType == "GEO_ALLOW_VN";
+                        <tr class="@(isAllow ? "" : "table-danger")">
+                            <td class="text-nowrap">@ev.TimestampUtc.AddHours(7).ToString("dd/MM HH:mm:ss")</td>
+                            <td><code>@ev.EventType</code></td>
+                            <td><code>@ev.ClientIp</code></td>
+                            <td>
+                                <span class="badge @(ev.CountryCode == "VN" ? "bg-success" : "bg-danger")">@ev.CountryCode</span>
+                                @ev.CountryName
+                            </td>
+                            <td><code>@ev.Method @ev.Path</code></td>
+                            <td><span class="badge @(ev.StatusCode >= 400 ? "bg-danger" : "bg-success")">@ev.StatusCode</span></td>
+                            <td>@ev.Reason</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

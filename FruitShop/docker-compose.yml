@@ -1,0 +1,14 @@
+# Hạ tầng Container FruitShop (Web + SQL Server + Backup Volume) - Chương 13
+services:
+  fruitshop-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: fruitshop-web:latest
+    container_name: fruitshop-web
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../PrivateStorage:/app/PrivateStorage
+      - ../Keys:/app/Keys
+    restart: unless-stopped

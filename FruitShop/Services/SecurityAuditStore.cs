@@ -228,6 +228,147 @@ namespace FruitShop.Services
                         created_at_utc DATETIME2 NOT NULL CONSTRAINT DF_access_reviews_created DEFAULT GETUTCDATE()
                     );
                     CREATE INDEX idx_access_reviews_cycle ON dbo.access_reviews(review_cycle, decision);
+                END
+
+                IF OBJECT_ID('dbo.ddos_geo_events', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.ddos_geo_events (
+                        id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        timestamp_utc DATETIME2 NOT NULL CONSTRAINT DF_ddos_geo_events_ts DEFAULT GETUTCDATE(),
+                        event_type NVARCHAR(40) NOT NULL,
+                        client_ip NVARCHAR(64) NOT NULL,
+                        country_code NVARCHAR(10) NOT NULL,
+                        country_name NVARCHAR(80) NOT NULL,
+                        method NVARCHAR(16) NOT NULL,
+                        path NVARCHAR(260) NOT NULL,
+                        status_code INT NOT NULL,
+                        reason NVARCHAR(300) NOT NULL,
+                        user_agent NVARCHAR(255) NOT NULL
+                    );
+                    CREATE INDEX idx_ddos_geo_events_ts ON dbo.ddos_geo_events(timestamp_utc DESC);
+                    CREATE INDEX idx_ddos_geo_events_type ON dbo.ddos_geo_events(event_type, timestamp_utc DESC);
+                END
+
+                IF OBJECT_ID('dbo.ddos_policy_settings', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.ddos_policy_settings (
+                        setting_key NVARCHAR(80) NOT NULL PRIMARY KEY,
+                        setting_value NVARCHAR(200) NOT NULL,
+                        updated_at_utc DATETIME2 NOT NULL CONSTRAINT DF_ddos_policy_updated DEFAULT GETUTCDATE(),
+                        updated_by NVARCHAR(150) NOT NULL CONSTRAINT DF_ddos_policy_by DEFAULT N'System'
+                    );
+                END
+
+                IF OBJECT_ID('dbo.backup_jobs', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.backup_jobs (
+                        id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        backup_code NVARCHAR(80) NOT NULL UNIQUE,
+                        schedule_tier NVARCHAR(30) NOT NULL,
+                        scope NVARCHAR(120) NOT NULL,
+                        created_at_utc DATETIME2 NOT NULL CONSTRAINT DF_backup_jobs_created DEFAULT GETUTCDATE(),
+                        compressed_file_name NVARCHAR(255) NOT NULL,
+                        file_size_bytes BIGINT NOT NULL,
+                        sha256_hash NVARCHAR(64) NOT NULL,
+                        local_path NVARCHAR(500) NOT NULL,
+                        offline_vault_path NVARCHAR(500) NOT NULL,
+                        cloud_status NVARCHAR(80) NOT NULL,
+                        cloud_location NVARCHAR(500) NOT NULL,
+                        integrity_status NVARCHAR(40) NOT NULL CONSTRAINT DF_backup_jobs_integrity DEFAULT N'Verified',
+                        last_verified_at_utc DATETIME2 NULL,
+                        restore_test_status NVARCHAR(40) NOT NULL CONSTRAINT DF_backup_jobs_restore DEFAULT N'NotTested',
+                        last_restore_test_at_utc DATETIME2 NULL,
+                        restore_test_detail NVARCHAR(500) NULL,
+                        triggered_by NVARCHAR(150) NOT NULL
+                    );
+                    CREATE INDEX idx_backup_jobs_created ON dbo.backup_jobs(created_at_utc DESC);
+                END
+
+                IF OBJECT_ID('dbo.backup_schedules', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.backup_schedules (
+                        tier NVARCHAR(30) NOT NULL PRIMARY KEY,
+                        cron_description NVARCHAR(150) NOT NULL,
+                        retention_days INT NOT NULL,
+                        compress_format NVARCHAR(20) NOT NULL CONSTRAINT DF_backup_sched_fmt DEFAULT N'ZIP+SHA256',
+                        push_to_cloud BIT NOT NULL CONSTRAINT DF_backup_sched_cloud DEFAULT 1,
+                        auto_verify_restore BIT NOT NULL CONSTRAINT DF_backup_sched_verify DEFAULT 1,
+                        is_enabled BIT NOT NULL CONSTRAINT DF_backup_sched_enabled DEFAULT 1,
+                        last_run_utc DATETIME2 NULL,
+                        next_run_utc DATETIME2 NULL
+                    );
+
+                    INSERT INTO dbo.backup_schedules (tier, cron_description, retention_days, push_to_cloud, auto_verify_restore, is_enabled, next_run_utc)
+                    VALUES
+                        (N'Daily',   N'Hàng ngày lúc 02:00 (UTC+7) — Nén ZIP & đẩy Cloud + Offline Vault', 7,   1, 1, 1, DATEADD(DAY, 1, GETUTCDATE())),
+                        (N'Weekly',  N'Hàng tuần Chủ Nhật lúc 03:00 (UTC+7) — Full System + Kiểm tra phục hồi', 30,  1, 1, 1, DATEADD(DAY, 7, GETUTCDATE())),
+                        (N'Monthly', N'Ngày 01 hàng tháng lúc 04:00 (UTC+7) — Lưu trữ dài hạn & Image hạ tầng', 365, 1, 1, 1, DATEADD(DAY, 30, GETUTCDATE()));
+                END
+
+                IF OBJECT_ID('dbo.siem_alerts', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.siem_alerts (
+                        id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        timestamp_utc DATETIME2 NOT NULL CONSTRAINT DF_siem_alerts_ts DEFAULT GETUTCDATE(),
+                        source_channel NVARCHAR(50) NOT NULL,
+                        client_ip NVARCHAR(64) NOT NULL,
+                        threat_category NVARCHAR(80) NOT NULL,
+                        risk_score INT NOT NULL,
+                        severity NVARCHAR(20) NOT NULL,
+                        is_confirmed_attack BIT NOT NULL,
+                        auto_action_taken NVARCHAR(80) NOT NULL,
+                        summary NVARCHAR(500) NOT NULL,
+                        evidence_json NVARCHAR(MAX) NULL,
+                        status NVARCHAR(30) NOT NULL CONSTRAINT DF_siem_alerts_status DEFAULT N'Open'
+                    );
+                    CREATE INDEX idx_siem_alerts_ts ON dbo.siem_alerts(timestamp_utc DESC);
+                    CREATE INDEX idx_siem_alerts_ip ON dbo.siem_alerts(client_ip, timestamp_utc DESC);
+                END
+
+                IF OBJECT_ID('dbo.security_audits', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.security_audits (
+                        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        audit_code NVARCHAR(50) NOT NULL UNIQUE,
+                        audit_type NVARCHAR(80) NOT NULL,
+                        auditor_org NVARCHAR(150) NOT NULL,
+                        audit_date_utc DATETIME2 NOT NULL,
+                        scope NVARCHAR(300) NOT NULL,
+                        findings_critical INT NOT NULL DEFAULT 0,
+                        findings_high INT NOT NULL DEFAULT 0,
+                        findings_medium INT NOT NULL DEFAULT 0,
+                        findings_low INT NOT NULL DEFAULT 0,
+                        overall_score INT NOT NULL,
+                        status NVARCHAR(40) NOT NULL,
+                        summary_report NVARCHAR(1000) NOT NULL
+                    );
+
+                    INSERT INTO dbo.security_audits (audit_code, audit_type, auditor_org, audit_date_utc, scope, findings_critical, findings_high, findings_medium, findings_low, overall_score, status, summary_report)
+                    VALUES
+                        (N'AUD-2026-Q3-PT', N'Penetration Testing (Bên thứ 3)', N'VietCyberSec Pentest Lab', DATEADD(DAY, -45, GETUTCDATE()), N'Kiểm thử xâm nhập OWASP Top 10 (XSS, SQLi, LFI/RFI, Auth/RBAC, DDoS)', 0, 1, 2, 3, 91, N'Verified', N'Đã vá toàn bộ điểm yếu kiểm soát truy cập ReviewsController và bổ sung Anti-DDoS VN-Only.'),
+                        (N'AUD-2026-Q4-SA', N'Security Assessment Định kỳ', N'Internal Security & Compliance Team', DATEADD(DAY, -7, GETUTCDATE()), N'Đánh giá cấu hình HTTPS/HSTS, CSP, 2FA Admin, RBAC Least Privilege & Backup 3-2-1', 0, 0, 1, 2, 96, N'Completed', N'Hệ thống đạt chuẩn bảo mật đa lớp; khuyến nghị duy trì diễn tập khôi phục định kỳ hàng tuần.');
+                END
+
+                IF OBJECT_ID('dbo.security_trainings', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.security_trainings (
+                        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        course_code NVARCHAR(40) NOT NULL UNIQUE,
+                        title NVARCHAR(200) NOT NULL,
+                        target_audience NVARCHAR(80) NOT NULL,
+                        topic NVARCHAR(150) NOT NULL,
+                        session_date_utc DATETIME2 NOT NULL,
+                        participants_count INT NOT NULL,
+                        completion_rate INT NOT NULL,
+                        status NVARCHAR(40) NOT NULL,
+                        material_summary NVARCHAR(500) NOT NULL
+                    );
+
+                    INSERT INTO dbo.security_trainings (course_code, title, target_audience, topic, session_date_utc, participants_count, completion_rate, status, material_summary)
+                    VALUES
+                        (N'SEC-IT-01', N'Lập trình an toàn OWASP Top 10 & Phòng chống LFI/RFI/XSS', N'Đội ngũ IT & Developer', N'Secure Coding & Code Review', DATEADD(DAY, -30, GETUTCDATE()), 12, 100, N'Hoàn thành', N'Đào tạo quy trình kiểm tra input, chuẩn hóa đường dẫn, DataProtection và kiểm thử bảo mật trước khi deploy.'),
+                        (N'SEC-OP-02', N'Nguyên tắc Least Privilege, 2FA & Phản ứng sự cố SIEM/DDoS', N'Quản trị viên & Nhân viên vận hành', N'RBAC, 2FA & Incident Response', DATEADD(DAY, -14, GETUTCDATE()), 18, 95, N'Hoàn thành', N'Hướng dẫn quản lý mật khẩu 90 ngày, bật Google Authenticator và quy trình xử lý cảnh báo SIEM.'),
+                        (N'SEC-EU-03', N'Nhận diện lừa đảo (Phishing), Mật khẩu mạnh & An toàn mua sắm', N'Người dùng cuối / Khách hàng', N'End-User Security Awareness', DATEADD(DAY, -5, GETUTCDATE()), 350, 88, N'Đang triển khai', N'Chia sẻ cẩm nang bảo mật qua trang /Home/SecurityPolicy và khuyến nghị bật 2FA cho tài khoản khách hàng.');
                 END";
             cmd.ExecuteNonQuery();
         }

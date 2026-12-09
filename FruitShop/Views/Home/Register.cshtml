@@ -1,4 +1,5 @@
 @model RegisterViewModel
+@inject FruitShop.Services.TurnstileService TurnstileService
 
 @{
     ViewData["Title"] = "Đăng ký";
@@ -101,6 +102,11 @@
                 </div>
             </div>
 
+            @if (TurnstileService.IsEnabled)
+            {
+                <div class="cf-turnstile mb-3" data-sitekey="@TurnstileService.SiteKey"></div>
+            }
+
             <button type="submit" class="btn btn-login w-100" id="btnRegister">Đăng Ký</button>
 
             <div class="login-footer">
@@ -112,6 +118,10 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    @if (TurnstileService.IsEnabled)
+    {
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    }
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const form = document.getElementById('registerForm');

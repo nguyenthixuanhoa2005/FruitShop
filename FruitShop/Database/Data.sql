@@ -770,3 +770,8 @@ INSERT INTO reviews (product_id, user_id, rating, comment, status, created_at) V
 --xóa dữ liệu rác
     DELETE FROM security_incidents
     WHERE title = 'ZAP' OR description LIKE '%Zaproxy%';
+
+--chạy nếu nó lỡ ban ip gốc
+DELETE FROM dbo.ip_bans WHERE ip = '2402:800:6d62:e0:48cc:741d:5cc5:696e';
+DELETE FROM dbo.ip_bans WHERE ip = '171.237.215.83';
+DELETE FROM dbo.ip_bans WHERE banned_by LIKE 'SIEM:%';
