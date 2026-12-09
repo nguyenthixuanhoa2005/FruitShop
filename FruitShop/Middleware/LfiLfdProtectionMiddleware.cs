@@ -33,6 +33,14 @@ namespace FruitShop.Middleware
         public async Task InvokeAsync(HttpContext context)
         {
             var rawTarget = context.Request.Path.Value ?? string.Empty;
+            if (rawTarget.Equals("/RfiSecurity/TestOutboundUrl", StringComparison.OrdinalIgnoreCase) ||
+                rawTarget.Equals("/RfiSecurity/TestUploadScan", StringComparison.OrdinalIgnoreCase) ||
+                rawTarget.Equals("/RfiSecurity/RunSandbox", StringComparison.OrdinalIgnoreCase))
+            {
+                await _next(context);
+                return;
+            }
+
             var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
             // 1. Chặn truy cập trực tiếp tệp cấu hình, backup, log, mã nguồn và thư mục nội bộ

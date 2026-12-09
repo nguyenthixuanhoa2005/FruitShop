@@ -27,7 +27,8 @@ namespace FruitShop.Middleware
 
         private static readonly string[] SkipPrefixes =
         {
-            "/css/", "/js/", "/lib/", "/upload/", "/favicon", "/shop_favicon", "/swagger"
+            "/css/", "/js/", "/lib/", "/upload/", "/favicon", "/shop_favicon", "/swagger",
+            "/RfiSecurity/TestOutboundUrl", "/RfiSecurity/TestUploadScan", "/RfiSecurity/RunSandbox"
         };
 
         private static readonly HashSet<string> PasswordAndTokenFields = new(StringComparer.OrdinalIgnoreCase)

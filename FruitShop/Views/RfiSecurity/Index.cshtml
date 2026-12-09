@@ -174,7 +174,7 @@
                         <th>Luật chặn</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="tbody-blocked-events">
                     @if (blockedEvents.Any())
                     {
                         foreach (var ev in blockedEvents)
@@ -191,7 +191,7 @@
                     }
                     else
                     {
-                        <tr>
+                        <tr id="empty-blocked-row">
                             <td colspan="6" class="text-center rfi-muted py-4">Chưa có lượt tấn công RFI/Webshell nào bị chặn trong phiên chạy hiện tại.</td>
                         </tr>
                     }
@@ -204,7 +204,7 @@
     <div class="rfi-card rounded-4 overflow-hidden shadow-sm">
         <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
             <h5 class="fw-bold mb-0"><i class="bi bi-cpu text-success me-2"></i>Nhật ký Thực thi Cách ly (Sandbox) &amp; Thời gian Giải phóng</h5>
-            <span class="badge bg-success-subtle text-success border border-success">@sandboxAudits.Count phiên thực thi</span>
+            <span class="badge bg-success-subtle text-success border border-success" id="badge-sandbox-count">@sandboxAudits.Count phiên thực thi</span>
         </div>
         <div class="table-responsive">
             <table class="table rfi-table table-hover align-middle mb-0">
@@ -219,7 +219,7 @@
                         <th>Chi tiết</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="tbody-sandbox-audits">
                     @if (sandboxAudits.Any())
                     {
                         foreach (var a in sandboxAudits)
@@ -252,7 +252,7 @@
                     }
                     else
                     {
-                        <tr>
+                        <tr id="empty-sandbox-row">
                             <td colspan="7" class="text-center rfi-muted py-4">Chưa có phiên thực thi Sandbox nào. Hãy chạy thử ở khung số 3 phía trên.</td>
                         </tr>
                     }
@@ -291,63 +291,167 @@
                     .replace(/'/g, '&#39;');
             }
 
+            async function postFormJson(url, form, box) {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'RequestVerificationToken': getAntiForgeryToken(form)
+                    },
+                    body: new FormData(form)
+                });
+
+                if (res.redirected) {
+                    box.className = 'mt-3 alert alert-warning small mb-0';
+                    box.textContent = 'Phiên đăng nhập quản trị đã hết hạn. Vui lòng tải lại trang và đăng nhập lại.';
+                    return null;
+                }
+
+                if (res.status === 413) {
+                    box.className = 'mt-3 alert alert-warning small mb-0';
+                    box.textContent = 'HTTP 413 (Request Entity Too Large): Tệp tải lên vượt quá giới hạn dung lượng cho phép của Reverse Proxy / Nginx (mặc định 1 MB nếu chưa tăng client_max_body_size). Hãy thử tệp nhỏ hơn hoặc tăng client_max_body_size trên Nginx.';
+                    return null;
+                }
+
+                const contentType = res.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    const text = await res.text();
+                    box.className = 'mt-3 alert alert-danger small mb-0';
+                    box.textContent = `Máy chủ trả về HTTP ${res.status}: ${text || 'Không thể xử lý yêu cầu.'}`;
+                    return null;
+                }
+
+                return await res.json();
+            }
+
             document.getElementById('form-test-url').addEventListener('submit', async function (e) {
                 e.preventDefault();
                 const box = document.getElementById('result-test-url');
-                const formData = new FormData(this);
-                const res = await fetch('/RfiSecurity/TestOutboundUrl', {
-                    method: 'POST',
-                    headers: { 'RequestVerificationToken': getAntiForgeryToken(this) },
-                    body: formData
-                });
-                const data = await res.json();
-                box.className = 'mt-3 alert small mb-0 ' + (data.allowed ? 'alert-success' : 'alert-danger');
-                box.innerHTML = `<strong>${data.allowed ? 'CHO PHÉP (Allowlist)' : 'ĐÃ CHẶN (Anti-RFI/SSRF)'}:</strong> ${esc(data.reason)}` +
-                    (data.resolvedIps ? `<div class="mt-1">IP phân giải: <code>${esc(data.resolvedIps)}</code></div>` : '');
-                if (typeof data.blockedEventsCount === 'number') {
-                    document.getElementById('kpi-blocked-count').textContent = data.blockedEventsCount + ' lượt chặn';
+                try {
+                    const data = await postFormJson('/RfiSecurity/TestOutboundUrl', this, box);
+                    if (!data) return;
+                    box.className = 'mt-3 alert small mb-0 ' + (data.allowed ? 'alert-success' : 'alert-danger');
+                    box.innerHTML = `<strong>${data.allowed ? 'CHO PHÉP (Allowlist)' : 'ĐÃ CHẶN (Anti-RFI/SSRF)'}:</strong> ${esc(data.reason)}` +
+                        (data.resolvedIps ? `<div class="mt-1">IP phân giải: <code>${esc(data.resolvedIps)}</code></div>` : '');
+                    if (typeof data.blockedEventsCount === 'number') {
+                        document.getElementById('kpi-blocked-count').textContent = data.blockedEventsCount + ' lượt chặn';
+                    }
+                    if (data.latestBlockedEvent) {
+                        prependBlockedRow(data.latestBlockedEvent);
+                    }
+                } catch (err) {
+                    box.className = 'mt-3 alert alert-danger small mb-0';
+                    box.textContent = 'Lỗi kết nối khi kiểm tra URL: ' + (err?.message || err);
                 }
             });
 
             document.getElementById('form-test-upload').addEventListener('submit', async function (e) {
                 e.preventDefault();
                 const box = document.getElementById('result-test-upload');
-                const formData = new FormData(this);
-                const res = await fetch('/RfiSecurity/TestUploadScan', {
-                    method: 'POST',
-                    headers: { 'RequestVerificationToken': getAntiForgeryToken(this) },
-                    body: formData
-                });
-                const data = await res.json();
-                box.className = 'mt-3 alert small mb-0 ' + (data.allowed ? 'alert-success' : 'alert-danger');
-                box.innerHTML = `<strong>${data.allowed ? 'HỢP LỆ' : 'ĐÃ CHẶN TỆP ĐỘC HẠI'}:</strong> ${esc(data.message)}` +
-                    (data.detectedRule ? `<div class="mt-1">Luật: <code>${esc(data.detectedRule)}</code></div>` : '');
-                if (typeof data.blockedEventsCount === 'number') {
-                    document.getElementById('kpi-blocked-count').textContent = data.blockedEventsCount + ' lượt chặn';
+                const fileInput = document.getElementById('input-test-file');
+                if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                    box.className = 'mt-3 alert alert-warning small mb-0';
+                    box.textContent = 'Vui lòng chọn một tệp cần kiểm thử trước khi bấm quét.';
+                    return;
+                }
+                try {
+                    const data = await postFormJson('/RfiSecurity/TestUploadScan', this, box);
+                    if (!data) return;
+                    box.className = 'mt-3 alert small mb-0 ' + (data.allowed ? 'alert-success' : 'alert-danger');
+                    box.innerHTML = `<strong>${data.allowed ? 'HỢP LỆ' : 'ĐÃ CHẶN TỆP ĐỘC HẠI'}:</strong> ${esc(data.message)}` +
+                        (data.detectedRule ? `<div class="mt-1">Luật: <code>${esc(data.detectedRule)}</code></div>` : '');
+                    if (typeof data.blockedEventsCount === 'number') {
+                        document.getElementById('kpi-blocked-count').textContent = data.blockedEventsCount + ' lượt chặn';
+                    }
+                    if (data.latestBlockedEvent) {
+                        prependBlockedRow(data.latestBlockedEvent);
+                    }
+                } catch (err) {
+                    box.className = 'mt-3 alert alert-danger small mb-0';
+                    box.textContent = 'Lỗi kết nối khi quét tệp tải lên: ' + (err?.message || err);
                 }
             });
+
+            function prependBlockedRow(ev) {
+                if (!ev) return;
+                const tbody = document.getElementById('tbody-blocked-events');
+                if (!tbody) return;
+                const emptyRow = document.getElementById('empty-blocked-row');
+                if (emptyRow) emptyRow.remove();
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="small rfi-muted">${esc(ev.timestampLocal)}</td>
+                    <td><span class="badge bg-danger">${esc(ev.category)}</span></td>
+                    <td class="small"><code>${esc(ev.clientIp)}</code> <span class="badge bg-secondary">${esc(ev.method)}</span></td>
+                    <td class="small"><code>${esc(ev.path)}</code> &bull; <strong>${esc(ev.parameterName)}</strong></td>
+                    <td class="small"><code class="text-danger">${esc(ev.rawPayload)}</code></td>
+                    <td class="small">${esc(ev.matchedRule)}</td>`;
+                tbody.prepend(tr);
+            }
+
+            function prependSandboxRow(a) {
+                if (!a) return;
+                const tbody = document.getElementById('tbody-sandbox-audits');
+                if (!tbody) return;
+                const emptyRow = document.getElementById('empty-sandbox-row');
+                if (emptyRow) emptyRow.remove();
+
+                const releaseBadge = (a.isReleased && a.residualFilesCount === 0)
+                    ? '<span class="badge bg-success">Đã giải phóng (0 tệp tồn dư)</span>'
+                    : `<span class="badge bg-warning text-dark">Còn ${esc(a.residualFilesCount)} tệp</span>`;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><code>${esc(a.executionId)}</code></td>
+                    <td class="small rfi-muted">${esc(a.startedAtLocal)}</td>
+                    <td class="small">${esc(a.isolationMode)}</td>
+                    <td><span class="badge ${a.status === 'Success' ? 'bg-success' : 'bg-danger'}">${esc(a.status)}</span></td>
+                    <td class="small">
+                        Exec: <strong>${esc(a.executionMs)} ms</strong> &bull;
+                        Release: <strong class="text-success">${esc(a.teardownMs)} ms</strong><br />
+                        <span class="rfi-muted">Tổng vòng đời: ${esc(a.totalLifetimeMs)} ms</span>
+                    </td>
+                    <td class="small">${releaseBadge}</td>
+                    <td class="small">${esc(a.summary)}</td>`;
+                tbody.prepend(tr);
+            }
 
             document.getElementById('form-run-sandbox').addEventListener('submit', async function (e) {
                 e.preventDefault();
                 const box = document.getElementById('result-sandbox');
-                const formData = new FormData(this);
-                const res = await fetch('/RfiSecurity/RunSandbox', {
-                    method: 'POST',
-                    headers: { 'RequestVerificationToken': getAntiForgeryToken(this) },
-                    body: formData
-                });
-                const data = await res.json();
-                const a = data.audit;
-                box.className = 'mt-3 alert small mb-0 ' + (a.status === 'Success' ? 'alert-success' : 'alert-danger');
-                box.innerHTML = `
-                    <div><strong>Trạng thái [${esc(a.status)}]</strong> (${esc(a.executionId)})</div>
-                    <div class="mt-1">${esc(a.summary)}</div>
-                    <div class="mt-1 text-muted">
-                        Cấp phát: <strong>${esc(a.allocationMs)} ms</strong> |
-                        Thực thi: <strong>${esc(a.executionMs)} ms</strong> |
-                        Giải phóng: <strong>${esc(a.teardownMs)} ms</strong> |
-                        Đã dọn sạch: <strong>${a.isReleased && a.residualFilesCount === 0 ? 'Có (0 tệp tồn dư)' : 'Không'}</strong>
-                    </div>`;
+                try {
+                    const data = await postFormJson('/RfiSecurity/RunSandbox', this, box);
+                    if (!data || !data.audit) return;
+                    const a = data.audit;
+                    box.className = 'mt-3 alert small mb-0 ' + (a.status === 'Success' ? 'alert-success' : 'alert-danger');
+                    box.innerHTML = `
+                        <div><strong>Trạng thái [${esc(a.status)}]</strong> (${esc(a.executionId)})</div>
+                        <div class="mt-1">${esc(a.summary)}</div>
+                        <div class="mt-1 text-muted">
+                            Cấp phát: <strong>${esc(a.allocationMs)} ms</strong> |
+                            Thực thi: <strong>${esc(a.executionMs)} ms</strong> |
+                            Giải phóng: <strong>${esc(a.teardownMs)} ms</strong> |
+                            Đã dọn sạch: <strong>${a.isReleased && a.residualFilesCount === 0 ? 'Có (0 tệp tồn dư)' : 'Không'}</strong>
+                        </div>`;
+
+                    if (typeof data.blockedEventsCount === 'number') {
+                        document.getElementById('kpi-blocked-count').textContent = data.blockedEventsCount + ' lượt chặn';
+                    }
+                    if (typeof data.sandboxReleasedCount === 'number' && typeof data.sandboxTotalCount === 'number') {
+                        document.getElementById('kpi-sandbox-count').textContent = `${data.sandboxReleasedCount} / ${data.sandboxTotalCount} phiên`;
+                        const badge = document.getElementById('badge-sandbox-count');
+                        if (badge) badge.textContent = `${data.sandboxTotalCount} phiên thực thi`;
+                    }
+                    if (data.latestBlockedEvent) {
+                        prependBlockedRow(data.latestBlockedEvent);
+                    }
+                    prependSandboxRow(a);
+                } catch (err) {
+                    box.className = 'mt-3 alert alert-danger small mb-0';
+                    box.textContent = 'Lỗi kết nối khi chạy Sandbox: ' + (err?.message || err);
+                }
             });
         })();
     </script>

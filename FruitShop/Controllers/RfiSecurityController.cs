@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using FruitShop.Filters;
 using FruitShop.Services;
@@ -52,13 +53,15 @@ namespace FruitShop.Controllers
                     "SSRF/RFI");
             }
 
+            var blockedEvents = _rfiService.GetRecentBlockedEvents();
             return Json(new
             {
                 allowed = result.IsAllowed,
                 reason = result.Reason,
                 normalizedUrl = result.NormalizedUrl,
                 resolvedIps = result.ResolvedIps,
-                blockedEventsCount = _rfiService.GetRecentBlockedEvents().Count
+                blockedEventsCount = blockedEvents.Count,
+                latestBlockedEvent = !result.IsAllowed ? ToBlockedDto(blockedEvents.FirstOrDefault()) : null
             });
         }
 
@@ -76,6 +79,7 @@ namespace FruitShop.Controllers
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
             var outcome = await _uploadSecurity.InspectUploadAsync(testFile, uploadProfile, ip, "/RfiSecurity/TestUploadScan");
 
+            var blockedEvents = _rfiService.GetRecentBlockedEvents();
             return Json(new
             {
                 allowed = outcome.IsAllowed,
@@ -84,7 +88,8 @@ namespace FruitShop.Controllers
                 fileName = outcome.SafeFileName,
                 extension = outcome.Extension,
                 fileSizeBytes = outcome.FileSizeBytes,
-                blockedEventsCount = _rfiService.GetRecentBlockedEvents().Count
+                blockedEventsCount = blockedEvents.Count,
+                latestBlockedEvent = !outcome.IsAllowed ? ToBlockedDto(blockedEvents.FirstOrDefault()) : null
             });
         }
 
@@ -116,9 +121,17 @@ namespace FruitShop.Controllers
                     preferDocker);
             }
 
+            var blockedEvents = _rfiService.GetRecentBlockedEvents();
+            var audits = _sandboxService.GetRecentAudits();
+            var latestBlocked = blockedEvents.FirstOrDefault();
+
             return Json(new
             {
                 success = audit.Status == "Success",
+                blockedEventsCount = blockedEvents.Count,
+                sandboxTotalCount = audits.Count,
+                sandboxReleasedCount = audits.Count(a => a.IsReleased),
+                latestBlockedEvent = audit.Status == "Blocked" ? ToBlockedDto(latestBlocked) : null,
                 audit = new
                 {
                     audit.ExecutionId,
@@ -136,6 +149,22 @@ namespace FruitShop.Controllers
                     audit.WorkspacePath
                 }
             });
+        }
+
+        private static object? ToBlockedDto(RfiBlockedEvent? ev)
+        {
+            if (ev == null) return null;
+            return new
+            {
+                timestampLocal = ev.TimestampUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"),
+                ev.Category,
+                ev.ClientIp,
+                ev.Method,
+                ev.Path,
+                ev.ParameterName,
+                ev.RawPayload,
+                ev.MatchedRule
+            };
         }
     }
 }

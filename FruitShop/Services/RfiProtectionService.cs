@@ -119,6 +119,10 @@ namespace FruitShop.Services
                 new Regex(@"\b(?:BinaryFormatter|SoapFormatter|NetDataContractSerializer|ObjectStateFormatter|LosFormatter)\b|TypeNameHandling\s*=\s*TypeNameHandling\.(?:All|Auto|Objects|Arrays)", RegexOptions.IgnoreCase | RegexOptions.Compiled, RegexTimeout)),
             ("Thực thi lệnh hệ điều hành (Process.Start / cmd / powershell)", "RCE",
                 new Regex(@"\b(?:System\.Diagnostics\.)?Process\s*\.\s*Start\s*\(|\b(?:cmd\.exe|powershell(?:\.exe)?|pwsh(?:\.exe)?|wscript\.shell|bash\s+-c|/bin/(?:sh|bash))\b", RegexOptions.IgnoreCase | RegexOptions.Compiled, RegexTimeout)),
+            ("Truy cập hệ thống tệp / Reflection / Mạng trái phép (.NET RCE)", "RCE",
+                new Regex(@"\b(?:System\.IO\.(?:File|Directory|Path)|System\.Reflection|System\.Net\.(?:Http|WebClient)|Environment\.(?:Exit|GetEnvironmentVariable)|Type\.GetType|Activator\.CreateInstance)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled, RegexTimeout)),
+            ("Thực thi mã kịch bản động (eval / Function / <script>)", "RCE",
+                new Regex(@"\b(?:eval|Function)\s*\(|<\s*script\b", RegexOptions.IgnoreCase | RegexOptions.Compiled, RegexTimeout)),
             ("Dấu hiệu mã Webshell (.NET / PHP / ASP)", "Webshell",
                 new Regex(@"<%@\s*(?:Page|WebHandler|WebService|Control|Import|Assembly)\b|<\?php\b|eval\s*\(\s*(?:base64_decode|gzinflate|str_rot13)|FromBase64String\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled, RegexTimeout))
         };
