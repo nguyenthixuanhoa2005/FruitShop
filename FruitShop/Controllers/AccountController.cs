@@ -168,7 +168,7 @@ namespace FruitShop.Controllers
             if (user == null) return RedirectToAction("Login", "Home");
 
             ViewBag.TwoFactorEnabled = user.TwoFactorEnabled;
-            ViewBag.IsAdmin = user.RoleId == 1;
+            ViewBag.IsAdmin = RbacAuthorizationService.IsPrivilegedRole(user.RoleId);
 
             if (!user.TwoFactorEnabled)
             {
@@ -207,7 +207,7 @@ namespace FruitShop.Controllers
             {
                 ViewBag.Error = "Mã xác thực 6 số không đúng hoặc đã hết hạn. Vui lòng thử lại.";
                 ViewBag.TwoFactorEnabled = false;
-                ViewBag.IsAdmin = user.RoleId == 1;
+                ViewBag.IsAdmin = RbacAuthorizationService.IsPrivilegedRole(user.RoleId);
                 var uri = _totpService.BuildOtpAuthUri(user.Email ?? user.FullName ?? "user", secret);
                 ViewBag.SecretKey = secret;
                 ViewBag.QrCodeDataUri = _totpService.GenerateQrCodeDataUri(uri);
@@ -221,7 +221,7 @@ namespace FruitShop.Controllers
             HttpContext.Session.Remove("Pending2FASetupSecret");
 
             TempData["SuccessMessage"] = "Đã kích hoạt xác thực 2 yếu tố (2FA) thành công!";
-            if (user.RoleId == 1)
+            if (RbacAuthorizationService.IsPrivilegedRole(user.RoleId))
             {
                 return RedirectToAction("Index", "AdminHome");
             }
@@ -238,9 +238,9 @@ namespace FruitShop.Controllers
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null);
             if (user == null) return RedirectToAction("Login", "Home");
 
-            if (user.RoleId == 1)
+            if (RbacAuthorizationService.IsPrivilegedRole(user.RoleId))
             {
-                TempData["SecurityWarning"] = "Tài khoản quản trị bắt buộc phải bật xác thực 2 yếu tố (2FA).";
+                TempData["SecurityWarning"] = "Tài khoản quản trị/đặc quyền bắt buộc phải bật xác thực 2 yếu tố (2FA).";
                 return RedirectToAction("EnableTwoFactor");
             }
 
