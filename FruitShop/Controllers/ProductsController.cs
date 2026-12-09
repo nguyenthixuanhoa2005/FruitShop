@@ -233,9 +233,6 @@ namespace FruitShop.Controllers
                }
 
                return View(pagedProducts);
-
-
-               return View(pagedProducts);
           }
 
           public async Task<IActionResult> Promotions(int page = 1)

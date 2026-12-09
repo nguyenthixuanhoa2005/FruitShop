@@ -108,7 +108,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 builder.Services.AddDbContext<FruitShop.Models.FruitShopContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("MyProductDb")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("MyProductDb"))
+        .ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.SqlServerEventId.ByteIdentityColumnWarning)));
 
 var app = builder.Build();
 

@@ -537,10 +537,12 @@ namespace FruitShop.Controllers
                 var smtpPort = int.TryParse(_configuration["EmailSettings:SmtpPort"], out var port) ? port : 587;
                 var smtpUser = _configuration["EmailSettings:Username"];
                 var smtpPassword = _configuration["EmailSettings:Password"];
-                var smtpFrom = _configuration["EmailSettings:FromEmail"] ?? smtpUser;
+                var smtpFrom = string.IsNullOrWhiteSpace(_configuration["EmailSettings:FromEmail"])
+                    ? smtpUser
+                    : _configuration["EmailSettings:FromEmail"];
                 var smtpFromName = _configuration["EmailSettings:FromName"] ?? "Fruit Shop";
 
-                if (string.IsNullOrEmpty(smtpHost) || string.IsNullOrEmpty(smtpUser) || string.IsNullOrEmpty(smtpPassword))
+                if (string.IsNullOrEmpty(smtpHost) || string.IsNullOrEmpty(smtpUser) || string.IsNullOrEmpty(smtpPassword) || string.IsNullOrEmpty(smtpFrom))
                 {
                     ViewBag.Error = "Thiếu cấu hình email SMTP. Hãy cấu hình EmailSettings trong appsettings.json.";
                     return View();

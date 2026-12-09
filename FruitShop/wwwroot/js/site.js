@@ -37,12 +37,46 @@ $(document).ready(function () {
 
     // Restore Sidebar state
     if (window.innerWidth > 992) {
+        const savedWidth = parseInt(localStorage.getItem('sidebarWidth'), 10);
+        if (!isNaN(savedWidth) && savedWidth >= 220 && savedWidth <= 440) {
+            document.documentElement.style.setProperty('--sidebar-width', savedWidth + 'px');
+        }
         const savedState = localStorage.getItem('sidebarCollapsed');
         if (savedState === 'true') {
             $('#sidebar').addClass('collapsed');
             $('body').addClass('collapsed');
             $('#toggleSidebar').find('i').removeClass('bi-chevron-left').addClass('bi-chevron-right');
         }
+    }
+
+    // Drag-to-resize Admin Sidebar
+    const resizer = document.getElementById('sidebarResizer');
+    if (resizer) {
+        let isResizing = false;
+        resizer.addEventListener('mousedown', (e) => {
+            if (window.innerWidth <= 992 || $('#sidebar').hasClass('collapsed')) return;
+            isResizing = true;
+            document.body.classList.add('sidebar-resizing');
+            e.preventDefault();
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            const newWidth = Math.min(440, Math.max(220, e.clientX));
+            document.documentElement.style.setProperty('--sidebar-width', newWidth + 'px');
+        });
+        window.addEventListener('mouseup', () => {
+            if (!isResizing) return;
+            isResizing = false;
+            document.body.classList.remove('sidebar-resizing');
+            const currentWidth = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'), 10);
+            if (!isNaN(currentWidth)) {
+                localStorage.setItem('sidebarWidth', currentWidth);
+            }
+        });
+        resizer.addEventListener('dblclick', () => {
+            document.documentElement.style.setProperty('--sidebar-width', '260px');
+            localStorage.setItem('sidebarWidth', 260);
+        });
     }
 
     // --- 3D DARK MODE LOGIC ---
